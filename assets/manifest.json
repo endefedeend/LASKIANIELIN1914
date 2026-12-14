@@ -1,0 +1,121 @@
+{
+  "assets": [
+    {
+      "key": "cursor.pilsudski",
+      "kind": "texture",
+      "url": "assets/pilsudski_cursor_64.png"
+    },
+    {
+      "key": "bg.level12",
+      "kind": "texture",
+      "url": "assets/p12.png",
+      "group": "level2n"
+    },
+    {
+      "key": "bg.level1",
+      "kind": "texture",
+      "url": "assets/p1.png",
+      "group": "level1"
+    },
+    {
+      "key": "bg.level2",
+      "kind": "texture",
+      "url": "assets/p2.png",
+      "group": "level2"
+    },
+    {
+      "key": "bg.level3",
+      "kind": "texture",
+      "url": "assets/p3.png",
+      "group": "level3"
+    },
+    {
+      "key": "bg.level4",
+      "kind": "texture",
+      "url": "assets/p4.png",
+      "group": "level4"
+    },
+    {
+      "key": "l4_1",
+      "kind": "texture",
+      "url": "assets/l4_1.png",
+      "group": "level4"
+    },
+    {
+      "key": "l4_2",
+      "kind": "texture",
+      "url": "assets/l4_2.png",
+      "group": "level4"
+    },
+    {
+      "key": "migawka1",
+      "kind": "texture",
+      "url": "assets/migawka.png"
+    },
+    {
+      "key": "migawka2",
+      "kind": "texture",
+      "url": "assets/migawka2.png"
+    },
+    {
+      "key": "migawka3",
+      "kind": "texture",
+      "url": "assets/migawka3.png"
+    },
+    {
+      "key": "migawka4",
+      "kind": "texture",
+      "url": "assets/migawka4.png"
+    },
+    {
+      "key": "migawka5",
+      "kind": "texture",
+      "url": "assets/migawka5.png"
+    },
+    {
+      "key": "obstacle.przeszkoda",
+      "kind": "texture",
+      "url": "assets/przeszkoda.png"
+    },
+    {
+      "key": "music.level1",
+      "kind": "music",
+      "url": "assets/pr.ogg",
+      "volume": 1.0,
+      "looped": true,
+      "group": "level1"
+    },
+    {
+      "key": "music.level2",
+      "kind": "music",
+      "url": "assets/poz2.ogg",
+      "volume": 1.0,
+      "looped": true,
+      "group": "level2"
+    },
+    {
+      "key": "music.level3",
+      "kind": "music",
+      "url": "assets/level3.ogg",
+      "volume": 1.0,
+      "looped": true,
+      "group": "level3"
+    },
+    {
+      "key": "music.level4",
+      "kind": "music",
+      "url": "assets/level4.ogg",
+      "volume": 1.0,
+      "looped": true,
+      "group": "level4"
+    },
+    {
+      "key": "music.level2n",
+      "kind": "music",
+      "url": "assets/level12.ogg",
+      "volume": 1.0,
+      "looped": true,
+      "group": "level2n"
+    }
+  ]
+}
