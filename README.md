@@ -26,7 +26,7 @@ Gra pisana na polu tej bitwy.
 
 ### O projekcie
 
-Grę napisałem w języku **Object Pascal**, korzystając z własnej biblioteki 2D **WILGA**( kiedyś może udostępnię i nią - Wstydzę sie bo sporo Ai mi pomagało przy jej budowaniu :D ). Kompilator **pas2js** tłumaczy kod na JavaScript, dzięki czemu możesz zagrać w przeglądarce bez instalowania gry.
+Grę napisałem w języku **Object Pascal**, korzystając z własnej biblioteki 2D **WILGA**( być może w przyszłóści się podzielę i nią ). Kompilator **pas2js** tłumaczy kod na JavaScript, dzięki czemu możesz zagrać w przeglądarce bez instalowania gry.
 
 **Autor gry, biblioteki WILGA i muzyki** — endefedeend
 
