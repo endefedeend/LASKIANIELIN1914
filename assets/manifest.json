@@ -1,9 +1,53 @@
 {
   "assets": [
     {
+      "key": "intro.bg",
+      "kind": "texture",
+      "url": "assets/K14.png"
+    },
+    {
       "key": "cursor.pilsudski",
       "kind": "texture",
       "url": "assets/pilsudski_cursor_64.png"
+    },
+    {
+      "key": "units.atlas",
+      "kind": "texture",
+      "url": "assets/units-1914-static.png",
+      "group": "shared"
+    },
+    {
+      "key": "fx.craters",
+      "kind": "texture",
+      "url": "assets/craters-sheet.png",
+      "group": "shared"
+    },
+    {
+      "key": "sfx.infantry",
+      "kind": "sound",
+      "url": "assets/strzal.wav",
+      "voices": 16,
+      "volume": 1.0,
+      "looped": false,
+      "group": "shared"
+    },
+    {
+      "key": "sfx.artillery",
+      "kind": "sound",
+      "url": "assets/ar.wav",
+      "voices": 1,
+      "volume": 0.55,
+      "looped": false,
+      "group": "shared"
+    },
+    {
+      "key": "sfx.grenade",
+      "kind": "sound",
+      "url": "assets/gran.wav",
+      "voices": 1,
+      "volume": 0.55,
+      "looped": false,
+      "group": "shared"
     },
     {
       "key": "bg.level12",
@@ -50,32 +94,32 @@
     {
       "key": "migawka1",
       "kind": "texture",
-      "url": "assets/migawka.png"
+      "url": "assets/migawka.png",
+      "group": "level1"
     },
     {
       "key": "migawka2",
       "kind": "texture",
-      "url": "assets/migawka2.png"
+      "url": "assets/migawka2.png",
+      "group": "level2n"
     },
     {
       "key": "migawka3",
       "kind": "texture",
-      "url": "assets/migawka3.png"
+      "url": "assets/migawka3.png",
+      "group": "level2"
     },
     {
       "key": "migawka4",
       "kind": "texture",
-      "url": "assets/migawka4.png"
+      "url": "assets/migawka4.png",
+      "group": "level3"
     },
     {
       "key": "migawka5",
       "kind": "texture",
-      "url": "assets/migawka5.png"
-    },
-    {
-      "key": "obstacle.przeszkoda",
-      "kind": "texture",
-      "url": "assets/przeszkoda.png"
+      "url": "assets/migawka5.png",
+      "group": "level5"
     },
     {
       "key": "music.level1",
@@ -116,6 +160,26 @@
       "volume": 1.0,
       "looped": true,
       "group": "level2n"
+    },
+    {
+      "key": "bg.level5",
+      "kind": "texture",
+      "url": "assets/p6.png",
+      "group": "level5"
+    },
+    {
+      "key": "migawka6",
+      "kind": "texture",
+      "url": "assets/migawka6.png",
+      "group": "level4"
+    },
+    {
+      "key": "music.level5",
+      "kind": "music",
+      "url": "assets/m7.mp3",
+      "volume": 1.0,
+      "looped": true,
+      "group": "level5"
     }
   ]
 }
