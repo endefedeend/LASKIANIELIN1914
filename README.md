@@ -2,15 +2,17 @@
 
 ## [▶ Zagraj w przeglądarce](https://endefedeend.github.io/LASKIANIELIN1914/)
 
-Strategia czasu rzeczywistego osadzona w realiach walk Legionów Polskich w 1914 roku. Poprowadź oddziały do ataku, utrzymaj pozycje w okopach i osłoń odwrót. W nocnej misji „Telefony” musisz ominąć patrole i przeciąć trzy linie telefoniczne. Światło latarki pomaga znaleźć słupy, ale może też zdradzić Twoją pozycję.
-
-**Sześć misji** · Zagożdżonka · Telefony · Trupień · Okopy · Bagnety · Odwrót
-
+Strategia czasu rzeczywistego osadzona w realiach walk Legionów Polskich w 1914 roku. 
+Gra pisana na pierwszej lini frontu(tutaj mieszkam)!  ;) :) 
+Rocznik 2026 :) 
+Od miłośnika :) 
+Płakałem jak publikowałem :D
+Nic tylko ...GRAĆ!
+**Sześć łatwych misji** · Zagożdżonka · Telefony · Trupień · Okopy · Bagnety · Odwrót
 ### Jak zacząć
 
-1. Otwórz grę na komputerze z myszą i klawiaturą. Kliknij **START** lub naciśnij **Enter**.
-2. Poczekaj na załadowanie gry. Na ekranie tytułowym naciśnij **Spację**.
-3. Kliknij nazwę misji. Jeśli wolisz klawiaturę, wybierz misję strzałkami **↑** i **↓**, a wybór zatwierdź klawiszem **Enter**.
+ Otwórz grę na komputerze z myszą i klawiaturą i graj lub zamknij kartę:) 
+
 
 ### Dowodzenie oddziałami
 
@@ -26,7 +28,7 @@ Strategia czasu rzeczywistego osadzona w realiach walk Legionów Polskich w 1914
 
 ### O projekcie
 
-Grę napisałem w języku **Object Pascal**, korzystając z własnej biblioteki 2D **WILGA**. Kompilator **pas2js** tłumaczy kod na JavaScript, dzięki czemu możesz zagrać w przeglądarce bez instalowania gry.
+Grę napisałem w języku **Object Pascal**, korzystając z własnej biblioteki 2D **WILGA**( kiedyś może udostępnię i nią - Wstydzę sie bo sporo Ai mi pomagało przy jej budowaniu :D ). Kompilator **pas2js** tłumaczy kod na JavaScript, dzięki czemu możesz zagrać w przeglądarce bez instalowania gry.
 
 **Autor gry, biblioteki WILGA i muzyki** — endefedeend
 
