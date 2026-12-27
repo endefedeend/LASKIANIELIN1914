@@ -3,15 +3,13 @@
 ## [▶ Zagraj w przeglądarce](https://endefedeend.github.io/LASKIANIELIN1914/)
 
 Strategia czasu rzeczywistego osadzona w realiach walk Legionów Polskich w 1914 roku. 
+
 Gra pisana na pierwszej linii frontu(tutaj mieszkam)!  ;) :) 
-Rocznik 2026 :) 
-Od miłośnika :) 
-Płakałem jak publikowałem :D
-Nic tylko ...GRAĆ!
+
 **Sześć łatwych misji** · Zagożdżonka · Telefony · Trupień · Okopy · Bagnety · Odwrót
 ### Jak zacząć
 
- Otwórz grę na komputerze z myszą i klawiaturą i graj lub zamknij kartę:) 
+ Otwórz grę na komputerze z myszą i klawiaturą i ...) 
 
 
 ### Dowodzenie oddziałami
