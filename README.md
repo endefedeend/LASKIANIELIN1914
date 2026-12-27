@@ -1,6 +1,6 @@
 # Laski i Anielin 1914
 
-## [▶ Zagraj w przeglądarce](https://endefedeend.github.io/Laski-i-Anielin-1914/)
+## [▶ Zagraj w przeglądarce](https://endefedeend.github.io/LASKIANIELIN1914/)
 
 Strategia czasu rzeczywistego osadzona w realiach walk Legionów Polskich w 1914 roku. Poprowadź oddziały do ataku, utrzymaj pozycje w okopach i osłoń odwrót. W nocnej misji „Telefony” musisz ominąć patrole i przeciąć trzy linie telefoniczne. Światło latarki pomaga znaleźć słupy, ale może też zdradzić Twoją pozycję.
 
