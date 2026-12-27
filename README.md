@@ -3,7 +3,7 @@
 ## [▶ Zagraj w przeglądarce](https://endefedeend.github.io/LASKIANIELIN1914/)
 
 Strategia czasu rzeczywistego osadzona w realiach walk Legionów Polskich w 1914 roku. 
-Gra pisana na pierwszej lini frontu(tutaj mieszkam)!  ;) :) 
+Gra pisana na pierwszej linii frontu(tutaj mieszkam)!  ;) :) 
 Rocznik 2026 :) 
 Od miłośnika :) 
 Płakałem jak publikowałem :D
