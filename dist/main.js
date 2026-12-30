@@ -1731,6 +1731,7 @@ rtl.module("wilga_color",["System"],function () {
   this.GRAY = this.TColor.$clone({r: 128, g: 128, b: 128, a: 255});
   this.LIGHTGRAY = this.TColor.$clone({r: 211, g: 211, b: 211, a: 255});
   this.DARKGRAY = this.TColor.$clone({r: 169, g: 169, b: 169, a: 255});
+  this.ORANGE = this.TColor.$clone({r: 255, g: 165, b: 0, a: 255});
   this.LIME = this.TColor.$clone({r: 0, g: 255, b: 0, a: 255});
   this.MAROON = this.TColor.$clone({r: 128, g: 0, b: 0, a: 255});
   this.ClampChannel = function (value) {
@@ -1778,38 +1779,6 @@ rtl.module("wilga_core_types",["System","wilga_color"],function () {
   "use strict";
   var $mod = this;
   var $impl = $mod.$impl;
-  rtl.recNewT(this,"TDrawFPSConfig",function () {
-    this.X = 0;
-    this.Y = 0;
-    this.Scale = 0.0;
-    this.DrawFrame = false;
-    this.ShowBar = false;
-    this.ShowMs = false;
-    this.ShowDisplay = false;
-    this.$new = function () {
-      var r = Object.create(this);
-      r.Color = pas.wilga_color.TColor.$new();
-      r.BackgroundColor = pas.wilga_color.TColor.$new();
-      r.FrameColor = pas.wilga_color.TColor.$new();
-      return r;
-    };
-    this.$eq = function (b) {
-      return (this.X === b.X) && (this.Y === b.Y) && this.Color.$eq(b.Color) && this.BackgroundColor.$eq(b.BackgroundColor) && this.FrameColor.$eq(b.FrameColor) && (this.Scale === b.Scale) && (this.DrawFrame === b.DrawFrame) && (this.ShowBar === b.ShowBar) && (this.ShowMs === b.ShowMs) && (this.ShowDisplay === b.ShowDisplay);
-    };
-    this.$assign = function (s) {
-      this.X = s.X;
-      this.Y = s.Y;
-      this.Color.$assign(s.Color);
-      this.BackgroundColor.$assign(s.BackgroundColor);
-      this.FrameColor.$assign(s.FrameColor);
-      this.Scale = s.Scale;
-      this.DrawFrame = s.DrawFrame;
-      this.ShowBar = s.ShowBar;
-      this.ShowMs = s.ShowMs;
-      this.ShowDisplay = s.ShowDisplay;
-      return this;
-    };
-  });
   this.TBlendMode = {"0": "bmNormal", bmNormal: 0, "1": "bmAdd", bmAdd: 1, "2": "bmMultiply", bmMultiply: 2, "3": "bmScreen", bmScreen: 3};
   this.TLineJoinKind = {"0": "ljMiter", ljMiter: 0, "1": "ljRound", ljRound: 1, "2": "ljBevel", ljBevel: 2};
   this.TLineCapKind = {"0": "lcButt", lcButt: 0, "1": "lcRound", lcRound: 1, "2": "lcSquare", lcSquare: 2};
@@ -2232,6 +2201,220 @@ rtl.module("wilga_math",["System"],function () {
     return Result;
   };
 },["Math"]);
+rtl.module("wilga_interpolation",["System","wilga_math"],function () {
+  "use strict";
+  var $mod = this;
+  rtl.recNewT(this,"TInterpolationFrame",function () {
+    this.Tick = 0;
+    this.Alpha = 0.0;
+    this.$eq = function (b) {
+      return (this.Tick === b.Tick) && (this.Alpha === b.Alpha);
+    };
+    this.$assign = function (s) {
+      this.Tick = s.Tick;
+      this.Alpha = s.Alpha;
+      return this;
+    };
+  });
+  rtl.recNewT(this,"TMotionHistory2D",function () {
+    this.FTick = 0;
+    this.FX = 0.0;
+    this.FY = 0.0;
+    this.FAngle = 0.0;
+    this.$eq = function (b) {
+      return (this.FTick === b.FTick) && (this.FX === b.FX) && (this.FY === b.FY) && (this.FAngle === b.FAngle);
+    };
+    this.$assign = function (s) {
+      this.FTick = s.FTick;
+      this.FX = s.FX;
+      this.FY = s.FY;
+      this.FAngle = s.FAngle;
+      return this;
+    };
+    this.Reset = function () {
+      this.FTick = 0;
+    };
+    this.Captured = function (Tick) {
+      var Result = false;
+      Result = (Tick > 0) && (this.FTick === Tick);
+      return Result;
+    };
+    this.Capture = function (Tick, Position, AngleRad) {
+      if ((Tick <= 0) || (this.FTick === Tick)) return;
+      this.FTick = Tick;
+      this.FX = Position.x;
+      this.FY = Position.y;
+      this.FAngle = AngleRad;
+    };
+    this.PositionAt = function (Frame, Current) {
+      var Result = pas.wilga_math.TVector2.$new();
+      if ((Frame.Alpha >= 1) || !this.Captured(Frame.Tick)) return Current;
+      Result.x = this.FX + ((Current.x - this.FX) * Frame.Alpha);
+      Result.y = this.FY + ((Current.y - this.FY) * Frame.Alpha);
+      return Result;
+    };
+  });
+});
+rtl.module("wilga_frame_history",["System"],function () {
+  "use strict";
+  var $mod = this;
+  this.FrameHistoryCapacity = 2000;
+  rtl.recNewT(this,"TFrameSample",function () {
+    this.IntervalMs = 0.0;
+    this.CpuMs = 0.0;
+    this.UpdateMs = 0.0;
+    this.DrawMs = 0.0;
+    this.Steps = 0;
+    this.$eq = function (b) {
+      return (this.IntervalMs === b.IntervalMs) && (this.CpuMs === b.CpuMs) && (this.UpdateMs === b.UpdateMs) && (this.DrawMs === b.DrawMs) && (this.Steps === b.Steps);
+    };
+    this.$assign = function (s) {
+      this.IntervalMs = s.IntervalMs;
+      this.CpuMs = s.CpuMs;
+      this.UpdateMs = s.UpdateMs;
+      this.DrawMs = s.DrawMs;
+      this.Steps = s.Steps;
+      return this;
+    };
+  });
+  rtl.recNewT(this,"TFrameProfile",function () {
+    this.Count = 0;
+    this.AverageFPS = 0.0;
+    this.Low1FPS = 0.0;
+    this.Low01FPS = 0.0;
+    this.AverageCpuMs = 0.0;
+    this.AverageUpdateMs = 0.0;
+    this.AverageDrawMs = 0.0;
+    this.$new = function () {
+      var r = Object.create(this);
+      r.Last = $mod.TFrameSample.$new();
+      r.Worst = $mod.TFrameSample.$new();
+      return r;
+    };
+    this.$eq = function (b) {
+      return (this.Count === b.Count) && (this.AverageFPS === b.AverageFPS) && (this.Low1FPS === b.Low1FPS) && (this.Low01FPS === b.Low01FPS) && (this.AverageCpuMs === b.AverageCpuMs) && (this.AverageUpdateMs === b.AverageUpdateMs) && (this.AverageDrawMs === b.AverageDrawMs) && this.Last.$eq(b.Last) && this.Worst.$eq(b.Worst);
+    };
+    this.$assign = function (s) {
+      this.Count = s.Count;
+      this.AverageFPS = s.AverageFPS;
+      this.Low1FPS = s.Low1FPS;
+      this.Low01FPS = s.Low01FPS;
+      this.AverageCpuMs = s.AverageCpuMs;
+      this.AverageUpdateMs = s.AverageUpdateMs;
+      this.AverageDrawMs = s.AverageDrawMs;
+      this.Last.$assign(s.Last);
+      this.Worst.$assign(s.Worst);
+      return this;
+    };
+  });
+  rtl.recNewT(this,"TFrameHistory",function () {
+    this.FCount = 0;
+    this.FNext = 0;
+    this.FPreviousTime = 0.0;
+    this.FConnected = false;
+    this.FDirty = false;
+    this.$new = function () {
+      var r = Object.create(this);
+      r.FData = [];
+      r.FPrevious = $mod.TFrameSample.$new();
+      r.FCache = $mod.TFrameProfile.$new();
+      return r;
+    };
+    this.$eq = function (b) {
+      return (this.FData === b.FData) && (this.FCount === b.FCount) && (this.FNext === b.FNext) && (this.FPreviousTime === b.FPreviousTime) && this.FPrevious.$eq(b.FPrevious) && (this.FConnected === b.FConnected) && (this.FDirty === b.FDirty) && this.FCache.$eq(b.FCache);
+    };
+    this.$assign = function (s) {
+      this.FData = rtl.arrayRef(s.FData);
+      this.FCount = s.FCount;
+      this.FNext = s.FNext;
+      this.FPreviousTime = s.FPreviousTime;
+      this.FPrevious.$assign(s.FPrevious);
+      this.FConnected = s.FConnected;
+      this.FDirty = s.FDirty;
+      this.FCache.$assign(s.FCache);
+      return this;
+    };
+    this.Reset = function () {
+      this.Disconnect();
+      this.FNext = 0;
+      this.FCount = 0;
+      this.FCache.$assign($mod.TFrameProfile.$new());
+      this.FDirty = false;
+    };
+    this.Disconnect = function () {
+      this.FConnected = false;
+    };
+    this.Finish = function (TimeMs, CpuMs, UpdateMs, DrawMs, Steps) {
+      if (this.FConnected && (TimeMs > this.FPreviousTime)) {
+        if (rtl.length(this.FData) === 0) this.FData = rtl.arraySetLength(this.FData,$mod.TFrameSample,2000);
+        this.FPrevious.IntervalMs = TimeMs - this.FPreviousTime;
+        this.FData[this.FNext].$assign(this.FPrevious);
+        this.FNext = (this.FNext + 1) % 2000;
+        if (this.FCount < 2000) this.FCount += 1;
+        this.FDirty = true;
+      };
+      this.FPreviousTime = TimeMs;
+      this.FPrevious.CpuMs = CpuMs;
+      this.FPrevious.UpdateMs = UpdateMs;
+      this.FPrevious.DrawMs = DrawMs;
+      this.FPrevious.Steps = Steps;
+      this.FConnected = true;
+    };
+    var TailSize = rtl.trunc(2000 / 100);
+    this.Snapshot = function () {
+      var Result = $mod.TFrameProfile.$new();
+      var tail = rtl.arraySetLength(null,0.0,20);
+      var i = 0;
+      var j = 0;
+      var n = 0;
+      var k = 0;
+      var total = 0.0;
+      var elapsed = 0.0;
+      var sum = 0.0;
+      if (!this.FDirty) return this.FCache;
+      Result.$assign($mod.TFrameProfile.$new());
+      Result.Count = this.FCount;
+      Result.Last.$assign(this.FData[((this.FNext + 2000) - 1) % 2000]);
+      total = 0;
+      n = rtl.trunc((this.FCount + 99) / 100);
+      for (var $l = 0, $end = n - 1; $l <= $end; $l++) {
+        i = $l;
+        tail[i] = 0;
+      };
+      for (var $l1 = 0, $end1 = this.FCount - 1; $l1 <= $end1; $l1++) {
+        i = $l1;
+        elapsed = this.FData[i].IntervalMs;
+        total = total + elapsed;
+        Result.AverageCpuMs = Result.AverageCpuMs + this.FData[i].CpuMs;
+        Result.AverageUpdateMs = Result.AverageUpdateMs + this.FData[i].UpdateMs;
+        Result.AverageDrawMs = Result.AverageDrawMs + this.FData[i].DrawMs;
+        if (elapsed > Result.Worst.IntervalMs) Result.Worst.$assign(this.FData[i]);
+        if (elapsed <= tail[n - 1]) continue;
+        j = n - 1;
+        while ((j > 0) && (elapsed > tail[j - 1])) {
+          tail[j] = tail[j - 1];
+          j -= 1;
+        };
+        tail[j] = elapsed;
+      };
+      Result.AverageFPS = (1000 * this.FCount) / total;
+      Result.AverageCpuMs = Result.AverageCpuMs / this.FCount;
+      Result.AverageUpdateMs = Result.AverageUpdateMs / this.FCount;
+      Result.AverageDrawMs = Result.AverageDrawMs / this.FCount;
+      k = rtl.trunc((this.FCount + 999) / 1000);
+      sum = 0;
+      for (var $l2 = 0, $end2 = n - 1; $l2 <= $end2; $l2++) {
+        i = $l2;
+        sum = sum + tail[i];
+        if (((i + 1) === k) && (this.FCount >= 1000)) Result.Low01FPS = (1000 * k) / sum;
+      };
+      if (this.FCount >= 100) Result.Low1FPS = (1000 * n) / sum;
+      this.FCache.$assign(Result);
+      this.FDirty = false;
+      return Result;
+    };
+  });
+});
 rtl.module("wilga_app_config",["System"],function () {
   "use strict";
   var $mod = this;
@@ -2304,7 +2487,7 @@ rtl.module("wilga_app_config",["System"],function () {
     return Result;
   };
 },["SysUtils"]);
-rtl.module("wilga_timing_state",["System","SysUtils","wilga_core_types"],function () {
+rtl.module("wilga_timing_state",["System","SysUtils","wilga_core_types","wilga_frame_history"],function () {
   "use strict";
   var $mod = this;
   rtl.createClass(this,"TWilgaTimingState",pas.System.TObject,function () {
@@ -2322,12 +2505,13 @@ rtl.module("wilga_timing_state",["System","SysUtils","wilga_core_types"],functio
       this.gSimulationHz = 0;
       this.gMaxCatchUpSteps = 0;
       this.gFrameCount = 0;
+      this.gSimulationTick = 0;
       this.gFrameSerial = 0;
       this.gCurrentFps = 0;
       this.gFrameWindowStart = 0.0;
       this.gFrameDt = 0.0;
-      this.gResumeCatchUpPending = false;
-      this.gResumeCatchUpMaxMs = 0.0;
+      this.gResumeClockPending = false;
+      this.gInterpolationReady = false;
       this.gWantsClose = false;
       this.gCloseOnEscape = false;
       this.gWindowReady = false;
@@ -2335,6 +2519,10 @@ rtl.module("wilga_timing_state",["System","SysUtils","wilga_core_types"],functio
       this.gAutoPauseWhenHidden = false;
       this.gLastSteps = 0;
       this.gRafLastMs = 0.0;
+      this.gFrameHistory = pas.wilga_frame_history.TFrameHistory.$new();
+      this.gLastRafTime = 0.0;
+      this.gPriorPeriod = 0.0;
+      this.gOlderPeriod = 0.0;
       this.gRafPeriodMs = 0.0;
       this.gSkippedFrames = 0;
       this.gRafSamples = 0;
@@ -2348,6 +2536,7 @@ rtl.module("wilga_timing_state",["System","SysUtils","wilga_core_types"],functio
     this.$final = function () {
       this.gCurrentUpdate = undefined;
       this.gCurrentDraw = undefined;
+      this.gFrameHistory = undefined;
       pas.System.TObject.$final.call(this);
     };
     this.Create$1 = function () {
@@ -2368,12 +2557,13 @@ rtl.module("wilga_timing_state",["System","SysUtils","wilga_core_types"],functio
       this.gSimulationHz = 60;
       this.gMaxCatchUpSteps = 5;
       this.gFrameCount = 0;
+      this.gSimulationTick = 0;
       this.gFrameSerial = 0;
       this.gCurrentFps = 0;
       this.gFrameWindowStart = 0;
       this.gFrameDt = 0;
-      this.gResumeCatchUpPending = false;
-      this.gResumeCatchUpMaxMs = 0;
+      this.gResumeClockPending = false;
+      this.gInterpolationReady = false;
       this.gWantsClose = false;
       this.gCloseOnEscape = false;
       this.gWindowReady = false;
@@ -2381,6 +2571,10 @@ rtl.module("wilga_timing_state",["System","SysUtils","wilga_core_types"],functio
       this.gAutoPauseWhenHidden = false;
       this.gLastSteps = 0;
       this.gRafLastMs = 0;
+      this.gFrameHistory.Reset();
+      this.gLastRafTime = 0;
+      this.gPriorPeriod = 0;
+      this.gOlderPeriod = 0;
       this.gRafPeriodMs = 0;
       this.gSkippedFrames = 0;
       this.gRafSamples = 0;
@@ -2442,13 +2636,27 @@ rtl.module("wilga_timing_access",["System","wilga_timing_state"],function () {
     $impl.gTimingState = pas.wilga_timing_state.TWilgaTimingState.$create("Create$1");
   };
 },[]);
-rtl.module("wilga_time",["System"],function () {
+rtl.module("wilga_time",["System","wilga_interpolation"],function () {
   "use strict";
   var $mod = this;
-  this.GetFPS = function () {
+  this.GetSimulationTick = function () {
     var Result = 0;
-    if (!pas.wilga_timing_access.WTiming().gWindowReady) return 0;
-    Result = pas.wilga_timing_access.WTiming().gCurrentFps;
+    Result = pas.wilga_timing_access.WTiming().gSimulationTick;
+    return Result;
+  };
+  this.GetInterpolationAlpha = function () {
+    var Result = 0.0;
+    if (!pas.wilga_timing_access.WTiming().gWindowReady || pas.wilga_timing_access.WTiming().gPaused || !pas.wilga_timing_access.WTiming().gInterpolationReady) return 1.0;
+    Result = (pas.wilga_timing_access.WTiming().gTimeAccum * pas.wilga_timing_access.WTiming().gSimulationHz) / 1000.0;
+    if (Result < 0) {
+      Result = 0}
+     else if (Result > 1) Result = 1;
+    return Result;
+  };
+  this.GetInterpolationFrame = function () {
+    var Result = pas.wilga_interpolation.TInterpolationFrame.$new();
+    Result.Tick = $mod.GetSimulationTick();
+    Result.Alpha = $mod.GetInterpolationAlpha();
     return Result;
   };
   this.GetTime = function () {
@@ -5720,6 +5928,9 @@ rtl.module("wilga_window_layout",["System"],function () {
 rtl.module("wilga_window",["System"],function () {
   "use strict";
   var $mod = this;
+  this.SetPauseWhenHidden = function (Enabled) {
+    pas.wilga_timing_access.WTiming().gAutoPauseWhenHidden = Enabled;
+  };
   this.GetScreenWidth = function () {
     var Result = 0;
     var Canvas = null;
@@ -5767,7 +5978,7 @@ rtl.module("wilga_window",["System"],function () {
     return Result;
   };
 },["JS","wilga_render_state","Web","wilga_render_access","wilga_timing_access","wilga_js_state","wilga_shadow_state","wilga_window_layout"]);
-rtl.module("wilga_state_types",["System","wilga_color","wilga_math","wilga_core_types"],function () {
+rtl.module("wilga_state_types",["System","wilga_color","wilga_math","wilga_interpolation","wilga_core_types"],function () {
   "use strict";
   var $mod = this;
   this.W_MOUSE_BTN_COUNT = 3;
@@ -6827,9 +7038,8 @@ rtl.module("wilga_input",["System","wilga_math","wilga_camera_math","wilga_state
   this.KEY_DOWN = "ArrowDown";
   this.KEY_SHIFT = "ShiftLeft";
   this.KEY_BACKSPACE = "Backspace";
-  this.KEY_F5 = "F5";
-  this.KEY_F6 = "F6";
-  this.KEY_F7 = "F7";
+  this.KEY_F8 = "F8";
+  this.KEY_F9 = "F9";
   this.KEY_CONTROL = "ControlLeft";
   this.KEY_A = "KeyA";
   this.KEY_D = "KeyD";
@@ -9527,7 +9737,14 @@ rtl.module("wilga_extras_lighting",["System","SysUtils","Math","wilga_types","wi
       $impl.gLighting.gLights[Index.get()].Phase = 1.7 * Index.get();
       $impl.gLighting.gLightCount += 1;
     };
+    $impl.OutsideLightMap = function (X, Y, R) {
+      var Result = false;
+      Result = ((X + R) < -1) || ((Y + R) < -1) || ((X - R) > ($impl.gLighting.gLightRTW + 1)) || ((Y - R) > ($impl.gLighting.gLightRTH + 1));
+      return Result;
+    };
     $impl.DrawConeLight = function (L, Radius, Intensity) {
+      var AxisX = 0.0;
+      var AxisY = 0.0;
       var Angle = 0.0;
       var HalfAngle = 0.0;
       var HalfTan = 0.0;
@@ -9539,6 +9756,8 @@ rtl.module("wilga_extras_lighting",["System","SysUtils","Math","wilga_types","wi
       var Cy = 0.0;
       var I = 0;
       Angle = (L.AngleDeg * Math.PI) / 180.0;
+      AxisX = Math.cos(Angle);
+      AxisY = Math.sin(Angle);
       HalfAngle = (pas.wilga_math.Clamp(L.SpreadDeg,4.0,170.0) * Math.PI) / 360.0;
       HalfTan = Math.sin(HalfAngle) / Math.cos(HalfAngle);
       for (I = 1; I <= 7; I++) {
@@ -9547,8 +9766,9 @@ rtl.module("wilga_extras_lighting",["System","SysUtils","Math","wilga_types","wi
         RingRadius = Math.max(4.0,Dist * HalfTan * 1.6);
         Alpha = ((Intensity * 1.9) / 7) * (1.0 - (0.6 * K));
         if (Alpha <= 0.0) continue;
-        Cx = L.Pos.x + (Math.cos(Angle) * Dist);
-        Cy = L.Pos.y + (Math.sin(Angle) * Dist);
+        Cx = L.Pos.x + (AxisX * Dist);
+        Cy = L.Pos.y + (AxisY * Dist);
+        if ($impl.OutsideLightMap(Cx,Cy,RingRadius)) continue;
         pas.wilga_draw_shapes.DrawCircleGradient(Cx,Cy,RingRadius,$impl.LightAlphaColor(L.Color,Alpha),$impl.LightFadeColor(L.Color));
       };
     };
@@ -9565,6 +9785,7 @@ rtl.module("wilga_extras_lighting",["System","SysUtils","Math","wilga_types","wi
         $impl.DrawConeLight(L,Radius,Intensity);
         return;
       };
+      if ($impl.OutsideLightMap(L.Pos.x,L.Pos.y,Radius)) return;
       Core = pas.wilga_math.Clamp(1.0 - (0.2 * $impl.gLighting.gFalloff),0.15,0.8);
       pas.wilga_draw_shapes.DrawCircleGradient(L.Pos.x,L.Pos.y,Radius,$impl.LightAlphaColor(L.Color,Intensity * 0.45),$impl.LightFadeColor(L.Color));
       pas.wilga_draw_shapes.DrawCircleGradient(L.Pos.x,L.Pos.y,Radius * Core,$impl.LightAlphaColor(L.Color,Intensity),$impl.LightFadeColor(L.Color));
@@ -14350,7 +14571,10 @@ rtl.module("wilga_input_dom",["System","JS","Web","wilga_input","wilga_timing_st
             }, { passive:true, capture:true });
       
             on(window, 'blur', () => resetInputState(true), { passive:true });
-            on(document, 'visibilitychange', () => { if (document.hidden) { Timing.gResumeCatchUpPending = true; Timing.gResumeCatchUpMaxMs = 250.0; resetInputState(true); } }, { passive:true });
+            on(document, 'visibilitychange', () => {
+              Timing.gResumeClockPending = true;
+              if (document.hidden) resetInputState(true);
+            }, { passive:true });
     };
     $impl.W_BindInputDomWheel = function (DomContext, JsState) {
       if (DomContext == null) return;
@@ -15969,20 +16193,23 @@ rtl.module("wilga_runtime_loop",["System","wilga_global_state","wilga_core_types
       };
       if (Timing.gLastTime === 0) {
         Timing.gLastTime = time;
-        Timing.gNextPresentTime = time;
-        if (Timing.gFrameWindowStart === 0) Timing.gFrameWindowStart = time;
+        $impl.W_RebaseFrameClock(Timing,time);
         pas.wilga_audio_sound.W_PumpAudioGC(250.0);
         if ($impl.W_FrameRuntimeIsCurrent(Ctx,frameGeneration)) $impl.W_RequestAnimationFrame(Ctx);
         return;
       };
       FS.RawElapsedMs = pas.wilga_timing_state.W_SafeElapsedMs(time - Timing.gLastTime);
       Timing.gRafLastMs = FS.RawElapsedMs;
+      FS.Resuming = Timing.gResumeClockPending && !document.hidden;
+      if (FS.Resuming) $impl.W_RebaseFrameClock(Timing,time);
       if ($impl.W_FramePresentationSkipped(Ctx,FS,time)) return;
       Timing.gFrameSerial += 1;
       Timing.gLastTime = time;
       pas.wilga_audio_sound.W_PumpAudioGC(FS.RawElapsedMs);
       Timing.gFrameDt = FS.RawElapsedMs / 1000.0;
-      if (Timing.gFrameDt > 0.1) Timing.gFrameDt = 0.1;
+      if (FS.Resuming) {
+        Timing.gFrameDt = 0}
+       else if (Timing.gFrameDt > 0.1) Timing.gFrameDt = 0.1;
       if (!$impl.W_FrameAdvanceSimulation(Ctx,FS,time,frameGeneration)) {
         if ($impl.W_FrameMayContinueAfterError(Ctx) && $impl.W_FrameRuntimeIsCurrent(Ctx,frameGeneration)) $impl.W_RequestAnimationFrame(Ctx);
         return;
@@ -15994,6 +16221,9 @@ rtl.module("wilga_runtime_loop",["System","wilga_global_state","wilga_core_types
       if (Timing.gConsecutiveErrorFrames > 0) Timing.gConsecutiveErrorFrames = 0;
       cpu1 = pas.wilga_timing_state.W_SafeElapsedMs(window.performance.now());
       Timing.gCpuFrameMs = cpu1 - cpu0;
+      if (document.hidden || Timing.gPaused) {
+        Timing.gFrameHistory.Disconnect()}
+       else Timing.gFrameHistory.Finish(time,Timing.gCpuFrameMs,Timing.gCpuUpdateMs,Timing.gCpuDrawMs,Timing.gLastSteps);
       if ($impl.W_FrameRuntimeIsCurrent(Ctx,frameGeneration)) $impl.W_RequestAnimationFrame(Ctx);
     } catch ($e) {
       if (pas.SysUtils.Exception.isPrototypeOf($e)) {
@@ -16124,6 +16354,7 @@ rtl.module("wilga_runtime_loop",["System","wilga_global_state","wilga_core_types
       this.RafDeltaMs = 0.0;
       this.RawElapsedMs = 0.0;
       this.SimElapsedMs = 0.0;
+      this.Resuming = false;
       this.MaxAccumMs = 0.0;
       this.StepMs = 0.0;
       this.StepSec = 0.0;
@@ -16132,12 +16363,13 @@ rtl.module("wilga_runtime_loop",["System","wilga_global_state","wilga_core_types
       this.T0 = 0.0;
       this.T1 = 0.0;
       this.$eq = function (b) {
-        return (this.RafDeltaMs === b.RafDeltaMs) && (this.RawElapsedMs === b.RawElapsedMs) && (this.SimElapsedMs === b.SimElapsedMs) && (this.MaxAccumMs === b.MaxAccumMs) && (this.StepMs === b.StepMs) && (this.StepSec === b.StepSec) && (this.Steps === b.Steps) && (this.MaxStepsThisFrame === b.MaxStepsThisFrame) && (this.T0 === b.T0) && (this.T1 === b.T1);
+        return (this.RafDeltaMs === b.RafDeltaMs) && (this.RawElapsedMs === b.RawElapsedMs) && (this.SimElapsedMs === b.SimElapsedMs) && (this.Resuming === b.Resuming) && (this.MaxAccumMs === b.MaxAccumMs) && (this.StepMs === b.StepMs) && (this.StepSec === b.StepSec) && (this.Steps === b.Steps) && (this.MaxStepsThisFrame === b.MaxStepsThisFrame) && (this.T0 === b.T0) && (this.T1 === b.T1);
       };
       this.$assign = function (s) {
         this.RafDeltaMs = s.RafDeltaMs;
         this.RawElapsedMs = s.RawElapsedMs;
         this.SimElapsedMs = s.SimElapsedMs;
+        this.Resuming = s.Resuming;
         this.MaxAccumMs = s.MaxAccumMs;
         this.StepMs = s.StepMs;
         this.StepSec = s.StepSec;
@@ -16152,29 +16384,30 @@ rtl.module("wilga_runtime_loop",["System","wilga_global_state","wilga_core_types
       var Timing = null;
       var rafDeltaMs = 0.0;
       Timing = Ctx.FTiming;
-      if (typeof window.__wilgaLastRafT === 'number') {
-        window.__wilgaRafDeltaMs = time - window.__wilgaLastRafT;
-      } else {
-        window.__wilgaRafDeltaMs = 0;
-      }
+      rafDeltaMs = 0;
+      if (Timing.gLastRafTime > 0) rafDeltaMs = time - Timing.gLastRafTime;
+      Timing.gLastRafTime = time;
+      FS.RafDeltaMs = rafDeltaMs;
+      window.__wilgaRafDeltaMs = rafDeltaMs;
       window.__wilgaLastRafT = time;
       window.__wilgaTargetFps = Timing.gTargetFPS;
       window.__wilgaSkippedFrames = Timing.gSkippedFrames;
       window.__wilgaErrorFrames = Timing.gSkippedErrorFramesTotal;
-      rafDeltaMs = 0;
-      rafDeltaMs = window.__wilgaRafDeltaMs || 0;
-      FS.RafDeltaMs = rafDeltaMs;
-      if ((rafDeltaMs >= 2.0) && (rafDeltaMs <= 100.0)) {
-        if (Timing.gRafPeriodMs <= 0) {
-          Timing.gRafPeriodMs = rafDeltaMs}
-         else Timing.gRafPeriodMs = (Timing.gRafPeriodMs * 0.9) + (rafDeltaMs * 0.1);
-        if (Timing.gRafSamples < 100) Timing.gRafSamples += 1;
-      };
+      if (Timing.gResumeClockPending || document.hidden || (rafDeltaMs < 2) || (rafDeltaMs > 100)) return;
+      if (Timing.gRafSamples === 0) {
+        Timing.gRafPeriodMs = rafDeltaMs}
+       else if (Math.abs(rafDeltaMs - Timing.gRafPeriodMs) <= (0.3 * Timing.gRafPeriodMs)) {
+        Timing.gRafPeriodMs = (Timing.gRafPeriodMs * 0.9) + (rafDeltaMs * 0.1)}
+       else if ((Math.abs(rafDeltaMs - Timing.gPriorPeriod) < (rafDeltaMs * 0.2)) && (Math.abs(rafDeltaMs - Timing.gOlderPeriod) < (rafDeltaMs * 0.2))) Timing.gRafPeriodMs = (rafDeltaMs + Timing.gPriorPeriod + Timing.gOlderPeriod) / 3;
+      Timing.gOlderPeriod = Timing.gPriorPeriod;
+      Timing.gPriorPeriod = rafDeltaMs;
+      if (Timing.gRafSamples < 100) Timing.gRafSamples += 1;
     };
     $impl.W_FramePresentationSkipped = function (Ctx, FS, frameTime) {
       var Result = false;
       var Timing = null;
       var desiredMs = 0.0;
+      var cutoff = 0.0;
       Result = false;
       Timing = Ctx.FTiming;
       if (Timing.gTargetFPS > 0) {
@@ -16185,7 +16418,8 @@ rtl.module("wilga_runtime_loop",["System","wilga_global_state","wilga_core_types
           return Result;
         };
         if (Timing.gNextPresentTime <= 0) Timing.gNextPresentTime = Timing.gLastTime + desiredMs;
-        if ((frameTime + 0.75) < Timing.gNextPresentTime) {
+        cutoff = frameTime + (Timing.gRafPeriodMs * 0.5);
+        if (cutoff < Timing.gNextPresentTime) {
           Timing.gSkippedFrames += 1;
           if (Timing.gRunning) $impl.W_RequestAnimationFrame(Ctx);
           Result = true;
@@ -16193,7 +16427,7 @@ rtl.module("wilga_runtime_loop",["System","wilga_global_state","wilga_core_types
         };
         if ((FS.RawElapsedMs > 250.0) || ((frameTime - Timing.gNextPresentTime) > (desiredMs * 8.0))) {
           Timing.gNextPresentTime = frameTime + desiredMs}
-         else while (Timing.gNextPresentTime <= (frameTime + 0.75)) Timing.gNextPresentTime = Timing.gNextPresentTime + desiredMs;
+         else while (Timing.gNextPresentTime <= cutoff) Timing.gNextPresentTime = Timing.gNextPresentTime + desiredMs;
       };
       return Result;
     };
@@ -16209,25 +16443,15 @@ rtl.module("wilga_runtime_loop",["System","wilga_global_state","wilga_core_types
       FS.StepMs = 1000.0 / Timing.gSimulationHz;
       FS.StepSec = FS.StepMs / 1000.0;
       FS.SimElapsedMs = FS.RawElapsedMs;
+      if (FS.Resuming) {
+        FS.SimElapsedMs = 0}
+       else if (FS.SimElapsedMs > 100.0) FS.SimElapsedMs = 100.0;
       FS.MaxStepsThisFrame = Timing.gMaxCatchUpSteps;
       if (FS.MaxStepsThisFrame < 1) FS.MaxStepsThisFrame = 1;
       if (FS.MaxStepsThisFrame > 240) FS.MaxStepsThisFrame = 240;
       FS.MaxAccumMs = FS.MaxStepsThisFrame * FS.StepMs;
-      if (FS.SimElapsedMs > 100.0) {
-        if (Timing.gResumeCatchUpPending && (Timing.gResumeCatchUpMaxMs > 0) && !document.hidden) {
-          if (FS.SimElapsedMs > Timing.gResumeCatchUpMaxMs) FS.SimElapsedMs = Timing.gResumeCatchUpMaxMs;
-          FS.MaxAccumMs = FS.SimElapsedMs;
-          FS.MaxStepsThisFrame = pas.System.Trunc(FS.SimElapsedMs / FS.StepMs) + 2;
-          if (FS.MaxStepsThisFrame < Timing.gMaxCatchUpSteps) FS.MaxStepsThisFrame = Timing.gMaxCatchUpSteps;
-          if (FS.MaxStepsThisFrame > 240) FS.MaxStepsThisFrame = 240;
-          Timing.gResumeCatchUpPending = false;
-          Timing.gFrameCount = 0;
-          Timing.gFrameWindowStart = frameTime;
-        } else FS.SimElapsedMs = 100.0;
-      };
-      if (Timing.gResumeCatchUpPending && !document.hidden) Timing.gResumeCatchUpPending = false;
       Timing.gTimeAccum = Timing.gTimeAccum + FS.SimElapsedMs;
-      if (Timing.gTimeAccum > FS.MaxAccumMs) Timing.gTimeAccum = FS.MaxAccumMs;
+      if (Timing.gTimeAccum >= (FS.MaxAccumMs + FS.StepMs)) Timing.gTimeAccum = FS.MaxAccumMs + (FS.StepMs * 0.5);
       pas.wilga_runtime_window.W_EnsureInputInit(Ctx);
       pas.wilga_input.W_InputBeginFrame();
       pas.wilga_text_cache.TextCache_BeginFrame();
@@ -16236,17 +16460,20 @@ rtl.module("wilga_runtime_loop",["System","wilga_global_state","wilga_core_types
       FS.T0 = pas.wilga_timing_state.W_SafeElapsedMs(window.performance.now());
       FS.Steps = 0;
       if (Timing.gPaused || (Timing.gAutoPauseWhenHidden && document.hidden)) {
-        Timing.gTimeAccum = 0;
+        Timing.gTimeAccum = FS.StepMs * 0.5;
+        Timing.gInterpolationReady = false;
         Timing.gLastDt = 0;
         Timing.gLastSteps = 0;
         FS.Steps = 0;
         pas.wilga_input.W_InputEndTick();
       } else {
         while ((Timing.gTimeAccum >= FS.StepMs) && (FS.Steps < FS.MaxStepsThisFrame)) {
+          Timing.gSimulationTick += 1;
           if (!$impl.W_DispatchUpdate(Ctx,FS.StepSec,"Update",true)) return Result;
           if (!$impl.W_FrameRuntimeIsCurrent(Ctx,frameGeneration)) return Result;
           pas.wilga_input.W_InputEndTick();
           Timing.gTimeAccum = Timing.gTimeAccum - FS.StepMs;
+          Timing.gInterpolationReady = true;
           FS.Steps += 1;
           if (Timing.gWantsClose) {
             $impl.W_StopRuntimeAndClose(Ctx);
@@ -16346,6 +16573,18 @@ rtl.module("wilga_runtime_loop",["System","wilga_global_state","wilga_core_types
       };
       Result = true;
       return Result;
+    };
+    $impl.W_RebaseFrameClock = function (Timing, time) {
+      if (Timing.gSimulationHz < 1) Timing.gSimulationHz = 60;
+      if (Timing.gSimulationHz > 1000) Timing.gSimulationHz = 1000;
+      Timing.gTimeAccum = 500.0 / Timing.gSimulationHz;
+      Timing.gFrameHistory.Disconnect();
+      Timing.gInterpolationReady = false;
+      Timing.gResumeClockPending = false;
+      Timing.gNextPresentTime = time;
+      Timing.gFrameCount = 0;
+      Timing.gFrameWindowStart = time;
+      Timing.gLastDt = 0;
     };
     $impl.W_RequestAnimationFrame = function (Ctx) {
       var Timing = null;
@@ -16481,6 +16720,18 @@ rtl.module("wilga_app",["System","wilga_core_types","wilga_app_config"],function
     pas.wilga_runtime.W_RuntimeSetWindowSize(Width,Height);
   };
 },["wilga_runtime"]);
+rtl.module("wilga_profiler",["System","wilga_frame_history"],function () {
+  "use strict";
+  var $mod = this;
+  this.GetFrameProfile = function () {
+    var Result = pas.wilga_frame_history.TFrameProfile.$new();
+    Result.$assign(pas.wilga_timing_access.WTiming().gFrameHistory.Snapshot());
+    return Result;
+  };
+  this.ResetFrameProfile = function () {
+    pas.wilga_timing_access.WTiming().gFrameHistory.Reset();
+  };
+},["JS","Web","SysUtils","Math","wilga_timing_access","wilga_metrics_access","wilga_core_types"]);
 rtl.module("wilga_internal_util",["System","SysUtils","wilga_core_types"],function () {
   "use strict";
   var $mod = this;
@@ -16976,175 +17227,100 @@ rtl.module("wilga_draw_text",["System","wilga_core_types","wilga_math","wilga_co
 rtl.module("wilga_fps_overlay",["System","wilga_core_types"],function () {
   "use strict";
   var $mod = this;
-  var $impl = $mod.$impl;
-  this.DrawFPSConfig = function (X, Y) {
-    var Result = pas.wilga_core_types.TDrawFPSConfig.$new();
-    Result.X = X;
-    Result.Y = Y;
-    Result.Color.$assign(pas.wilga_color.WHITE);
-    Result.BackgroundColor.$assign(pas.wilga_color.BLACK);
-    Result.FrameColor.$assign(pas.wilga_color.WHITE);
-    Result.Scale = 0.0;
-    Result.DrawFrame = false;
-    Result.ShowBar = true;
-    Result.ShowMs = true;
-    Result.ShowDisplay = false;
-    return Result;
+  this.DrawFrameProfiler = function (X, Y) {
+    var p = pas.wilga_frame_history.TFrameProfile.$new();
+    function Num(v) {
+      var Result = "";
+      Result = pas.SysUtils.FormatFloat("0.0",v);
+      return Result;
+    };
+    function Low(v, required) {
+      var Result = "";
+      if (p.Count < required) return "--";
+      Result = Num(v);
+      return Result;
+    };
+    p.$assign(pas.wilga_profiler.GetFrameProfile());
+    pas.wilga_draw_shapes.DrawRectangle(X,Y,464,137,pas.wilga_color.ColorCreate(9,17,29,232));
+    X += 12;
+    Y += 10;
+    pas.wilga_draw_text.DrawText("WILGA   /   FPS " + Num(p.AverageFPS) + "     1% low " + Low(p.Low1FPS,100) + "     0.1% low " + Low(p.Low01FPS,1000),X,Y,15,pas.wilga_color.ColorCreate(100,235,215,255));
+    pas.wilga_draw_text.DrawText("ms",X + 0,Y + 24,14,pas.wilga_color.WHITE);
+    pas.wilga_draw_text.DrawText("Odstep",X + 100,Y + 24,14,pas.wilga_color.WHITE);
+    pas.wilga_draw_text.DrawText("CPU",X + 187,Y + 24,14,pas.wilga_color.WHITE);
+    pas.wilga_draw_text.DrawText("Update",X + 266,Y + 24,14,pas.wilga_color.WHITE);
+    pas.wilga_draw_text.DrawText("Draw",X + 362,Y + 24,14,pas.wilga_color.WHITE);
+    pas.wilga_draw_text.DrawText("Srednia",X,Y + 44,14,pas.wilga_color.WHITE);
+    if (p.AverageFPS > 0) pas.wilga_draw_text.DrawText(Num(1000 / p.AverageFPS),X + 100,Y + 44,14,pas.wilga_color.WHITE);
+    pas.wilga_draw_text.DrawText(Num(p.AverageCpuMs),X + 187,Y + 44,14,pas.wilga_color.WHITE);
+    pas.wilga_draw_text.DrawText(Num(p.AverageUpdateMs),X + 266,Y + 44,14,pas.wilga_color.WHITE);
+    pas.wilga_draw_text.DrawText(Num(p.AverageDrawMs),X + 362,Y + 44,14,pas.wilga_color.WHITE);
+    pas.wilga_draw_text.DrawText("Najdluzsza",X,Y + 65,14,pas.wilga_color.ORANGE);
+    pas.wilga_draw_text.DrawText(Num(p.Worst.IntervalMs),X + 100,Y + 65,14,pas.wilga_color.ORANGE);
+    pas.wilga_draw_text.DrawText(Num(p.Worst.CpuMs),X + 187,Y + 65,14,pas.wilga_color.ORANGE);
+    pas.wilga_draw_text.DrawText(Num(p.Worst.UpdateMs),X + 266,Y + 65,14,pas.wilga_color.ORANGE);
+    pas.wilga_draw_text.DrawText(Num(p.Worst.DrawMs),X + 362,Y + 65,14,pas.wilga_color.ORANGE);
+    pas.wilga_draw_text.DrawText("Ostatnia",X,Y + 86,14,pas.wilga_color.WHITE);
+    pas.wilga_draw_text.DrawText(Num(p.Last.IntervalMs),X + 100,Y + 86,14,pas.wilga_color.WHITE);
+    pas.wilga_draw_text.DrawText(Num(p.Last.CpuMs),X + 187,Y + 86,14,pas.wilga_color.WHITE);
+    pas.wilga_draw_text.DrawText(Num(p.Last.UpdateMs),X + 266,Y + 86,14,pas.wilga_color.WHITE);
+    pas.wilga_draw_text.DrawText(Num(p.Last.DrawMs),X + 362,Y + 86,14,pas.wilga_color.WHITE);
+    pas.wilga_draw_text.DrawText("Probek: " + pas.SysUtils.IntToStr(p.Count) + " / " + pas.SysUtils.IntToStr(2000) + "     rAF: " + Num(pas.wilga_timing_access.WTiming().gRafPeriodMs) + " ms     Limit: " + pas.SysUtils.IntToStr(pas.wilga_timing_access.WTiming().gTargetFPS),X,Y + 108,13,pas.wilga_color.ColorCreate(165,190,219,255));
   };
-  this.DrawFPS = function (Config) {
-    var fpsSmooth = 0;
-    var txt = "";
-    var c = pas.wilga_color.TColor.$new();
-    var ms = 0;
-    var pad = 0;
-    var fontSize = 0;
-    var boxW = 0;
-    var boxH = 0;
-    var textW = 0;
-    var textH = 0;
-    var barW = 0;
-    var barH = 0;
-    var barX = 0;
-    var barY = 0;
-    var fillW = 0;
-    var barGap = 0;
-    var rightInset = 0;
-    var t = 0.0;
-    var boxX = 0;
-    var boxY = 0;
-    var safeMargin = 0;
-    var minBoxW = 0;
-    var frameW = 0;
-    var screenW = 0;
-    var screenH = 0;
-    var uiScale = 0.0;
-    var x = 0;
-    var y = 0;
-    x = Config.X;
-    y = Config.Y;
-    fpsSmooth = pas.wilga_time.GetFPS();
-    if (Config.Color.$eq(pas.wilga_color.WHITE)) {
-      c.$assign($impl.W_FPSColor(fpsSmooth))}
-     else c.$assign(Config.Color);
-    if (fpsSmooth > 0) {
-      ms = rtl.trunc(1000 / fpsSmooth)}
-     else ms = 9999;
-    txt = "FPS: " + pas.SysUtils.IntToStr(fpsSmooth);
-    if (Config.ShowDisplay) txt = txt + "  DSP: " + pas.SysUtils.IntToStr(fpsSmooth);
-    if (Config.ShowMs) txt = txt + "  (" + pas.SysUtils.IntToStr(ms) + " ms)";
-    uiScale = Config.Scale;
-    if (uiScale <= 0) uiScale = $impl.W_FPSUIScale();
-    fontSize = Math.round(16 * uiScale);
-    if (fontSize < 10) fontSize = 10;
-    pad = Math.round(5 * uiScale);
-    if (pad < 3) pad = 3;
-    rightInset = Math.round(8 * uiScale);
-    if (rightInset < 4) rightInset = 4;
-    barGap = Math.round(7 * uiScale);
-    if (barGap < 4) barGap = 4;
-    barH = Math.round(8 * uiScale);
-    if (barH < 5) barH = 5;
-    safeMargin = Math.round(4 * uiScale);
-    if (safeMargin < 2) safeMargin = 2;
-    frameW = Math.round(uiScale);
-    if (frameW < 1) frameW = 1;
-    textW = pas.Math.Ceil(pas.wilga_draw_text.MeasureTextWidth(txt,fontSize));
-    textH = pas.Math.Ceil(pas.wilga_draw_text.MeasureTextHeight(txt,fontSize));
-    if (textH < (fontSize + 8)) textH = fontSize + 8;
-    boxW = textW + (pad * 2) + rightInset;
-    boxH = textH + (pad * 2);
-    if (Config.ShowBar) boxH = boxH + barGap + barH;
-    minBoxW = Math.round(120 * uiScale);
-    if (minBoxW < 72) minBoxW = 72;
-    if (boxW < minBoxW) boxW = minBoxW;
-    if (boxH < (fontSize + (pad * 2))) boxH = fontSize + (pad * 2);
-    boxX = x;
-    boxY = y;
-    screenW = $impl.W_FPSDrawWidth();
-    screenH = $impl.W_FPSDrawHeight();
-    if (boxX < safeMargin) boxX = safeMargin;
-    if (boxY < safeMargin) boxY = safeMargin;
-    if ((boxX + boxW + safeMargin) > screenW) {
-      boxX = screenW - boxW - safeMargin;
-      if (boxX < safeMargin) boxX = safeMargin;
-    };
-    if ((boxY + boxH + safeMargin) > screenH) {
-      boxY = screenH - boxH - safeMargin;
-      if (boxY < safeMargin) boxY = safeMargin;
-    };
-    if (Config.DrawFrame) {
-      pas.wilga_draw_shapes.DrawRectangle(boxX,boxY,boxW,boxH,Config.BackgroundColor);
-      pas.wilga_draw_shapes.DrawRectangle(boxX,boxY,boxW,frameW,Config.FrameColor);
-      pas.wilga_draw_shapes.DrawRectangle(boxX,(boxY + boxH) - frameW,boxW,frameW,Config.FrameColor);
-      pas.wilga_draw_shapes.DrawRectangle(boxX,boxY,frameW,boxH,Config.FrameColor);
-      pas.wilga_draw_shapes.DrawRectangle((boxX + boxW) - frameW,boxY,frameW,boxH,Config.FrameColor);
-    };
-    pas.wilga_draw_text.DrawText(txt,boxX + pad,boxY + pad + 1,fontSize,c);
-    if (Config.ShowBar) {
-      barW = boxW - (pad * 2) - rightInset;
-      barX = boxX + pad;
-      barY = boxY + pad + textH + barGap;
-      pas.wilga_draw_shapes.DrawRectangle(barX,barY,barW,barH,pas.wilga_color.DARKGRAY);
-      pas.wilga_draw_shapes.DrawRectangle(barX,barY,barW,1,pas.wilga_color.WHITE);
-      pas.wilga_draw_shapes.DrawRectangle(barX,(barY + barH) - 1,barW,1,pas.wilga_color.WHITE);
-      pas.wilga_draw_shapes.DrawRectangle(barX,barY,1,barH,pas.wilga_color.WHITE);
-      pas.wilga_draw_shapes.DrawRectangle((barX + barW) - 1,barY,1,barH,pas.wilga_color.WHITE);
-      t = $impl.W_Clamp01(fpsSmooth / 60.0);
-      fillW = pas.System.Trunc((barW - 2) * t);
-      if (fillW > 0) pas.wilga_draw_shapes.DrawRectangle(barX + 1,barY + 1,fillW,barH - 2,c);
-    };
-  };
-  $mod.$implcode = function () {
-    $impl.W_FPSColor = function (fps) {
-      var Result = pas.wilga_color.TColor.$new();
-      if (fps >= 55) {
-        Result.$assign(pas.wilga_color.LIME)}
-       else if (fps >= 45) {
-        Result.$assign(pas.wilga_color.YELLOW)}
-       else Result.$assign(pas.wilga_color.RED);
-      return Result;
-    };
-    $impl.W_Clamp01 = function (v) {
-      var Result = 0.0;
-      if (v < 0) v = 0;
-      if (v > 1) v = 1;
-      Result = v;
-      return Result;
-    };
-    $impl.W_FPSDrawWidth = function () {
-      var Result = 0;
-      Result = pas.wilga_window.GetScreenWidth();
-      return Result;
-    };
-    $impl.W_FPSDrawHeight = function () {
-      var Result = 0;
-      Result = pas.wilga_window.GetScreenHeight();
-      return Result;
-    };
-    $impl.W_FPSUIScale = function () {
-      var Result = 0.0;
-      var sw = 0;
-      var sh = 0;
-      var sx = 0.0;
-      var sy = 0.0;
-      sw = $impl.W_FPSDrawWidth();
-      sh = $impl.W_FPSDrawHeight();
-      if ((sw <= 0) || (sh <= 0)) return 1.0;
-      sx = sw / 950.0;
-      sy = sh / 950.0;
-      if (sx < sy) {
-        Result = sx}
-       else Result = sy;
-      if (Result < 0.60) Result = 0.60;
-      if (Result > 1.20) Result = 1.20;
-      return Result;
-    };
-  };
-},["SysUtils","Math","wilga_render_access","wilga_metrics_access","wilga_timing_access","wilga_time","wilga_window","wilga_draw_text","wilga_draw_shapes","wilga_color"]);
-rtl.module("wilga_camera2d",["System","wilga_math","wilga_core_types"],function () {
+},["SysUtils","Math","wilga_render_access","wilga_metrics_access","wilga_timing_access","wilga_time","wilga_frame_history","wilga_profiler","wilga_window","wilga_draw_text","wilga_draw_shapes","wilga_color"]);
+rtl.module("wilga_camera2d",["System","wilga_math","wilga_interpolation","wilga_core_types"],function () {
   "use strict";
   var $mod = this;
   var $impl = $mod.$impl;
+  rtl.recNewT(this,"TInterpolatedCamera2D",function () {
+    this.FZoom = 0.0;
+    this.FRotation = 0.0;
+    this.$new = function () {
+      var r = Object.create(this);
+      r.FDisplayed = pas.wilga_math.TCamera2D.$new();
+      r.FMotion = pas.wilga_interpolation.TMotionHistory2D.$new();
+      r.FOffset = pas.wilga_math.TVector2.$new();
+      r.Current = pas.wilga_math.TCamera2D.$new();
+      return r;
+    };
+    this.$eq = function (b) {
+      return this.FDisplayed.$eq(b.FDisplayed) && this.FMotion.$eq(b.FMotion) && this.FOffset.$eq(b.FOffset) && (this.FZoom === b.FZoom) && (this.FRotation === b.FRotation) && this.Current.$eq(b.Current);
+    };
+    this.$assign = function (s) {
+      this.FDisplayed.$assign(s.FDisplayed);
+      this.FMotion.$assign(s.FMotion);
+      this.FOffset.$assign(s.FOffset);
+      this.FZoom = s.FZoom;
+      this.FRotation = s.FRotation;
+      this.Current.$assign(s.Current);
+      return this;
+    };
+    this.Init = function (Initial) {
+      this.Current.$assign(Initial);
+      this.Snap();
+    };
+    this.BeginUpdate = function (dt) {
+      var tick = 0;
+      if (!(dt > 0)) return;
+      tick = pas.wilga_time.GetSimulationTick();
+      if (this.FMotion.Captured(tick)) return;
+      this.FMotion.Capture(tick,this.Current.target,0);
+      this.FOffset.$assign(this.Current.offset);
+      this.FZoom = this.Current.zoom;
+      this.FRotation = this.Current.rotation;
+    };
+    this.Snap = function () {
+      this.FDisplayed.$assign(this.Current);
+      this.FMotion.Reset();
+    };
+    this.Sample = function () {
+      var Result = pas.wilga_math.TCamera2D.$new();
+      Result.$assign(this.Current);
+      if ((this.Current.zoom !== this.FZoom) || (this.Current.rotation !== this.FRotation) || (this.Current.offset.x !== this.FOffset.x) || (this.Current.offset.y !== this.FOffset.y)) return Result;
+      Result.target.$assign(this.FMotion.PositionAt(pas.wilga_time.GetInterpolationFrame(),this.Current.target));
+      return Result;
+    };
+  });
   rtl.createHelper(this,"TCamera2DHelper",null,function () {
     this.GetMatrix = function () {
       var Result = pas.wilga_math.TMatrix2D.$new();
@@ -17163,94 +17339,25 @@ rtl.module("wilga_camera2d",["System","wilga_math","wilga_core_types"],function 
       return Result;
     };
   });
-  this.BeginMode2D = function (Camera) {
-    var Zoom = 0.0;
-    var TranslateX = 0.0;
-    var TranslateY = 0.0;
-    var MatrixA = 0.0;
-    var MatrixB = 0.0;
-    var MatrixC = 0.0;
-    var MatrixD = 0.0;
-    var MatrixE = 0.0;
-    var MatrixF = 0.0;
-    var Cosine = 0.0;
-    var Sine = 0.0;
-    var SnapEnabled = false;
-    var ScaleX = 0.0;
-    var ScaleY = 0.0;
-    var OffsetX = 0.0;
-    var OffsetY = 0.0;
-    var SnapGrid = 0.0;
-    function SnapValue(v) {
-      var Result = 0.0;
-      if (v < 0) {
-        Result = pas.System.Trunc((v * SnapGrid) - 0.5) / SnapGrid}
-       else Result = pas.System.Trunc((v * SnapGrid) + 0.5) / SnapGrid;
-      return Result;
-    };
-    pas.wilga_canvas.CanvasSave();
-    Zoom = Camera.zoom;
-    if (Zoom === 0) Zoom = 1.0;
-    $impl.W_GetCameraScreenBase({get: function () {
-        return ScaleX;
-      }, set: function (v) {
-        ScaleX = v;
-      }},{get: function () {
-        return ScaleY;
-      }, set: function (v) {
-        ScaleY = v;
-      }},{get: function () {
-        return OffsetX;
-      }, set: function (v) {
-        OffsetX = v;
-      }},{get: function () {
-        return OffsetY;
-      }, set: function (v) {
-        OffsetY = v;
-      }});
-    SnapEnabled = (pas.wilga_render_access.WRender().gTextureModeDepth === 0) && !pas.wilga_render_access.WRender().gImageSmoothingWanted && (pas.wilga_render_access.WRender().gDPR > 0);
-    SnapGrid = pas.wilga_render_access.WRender().gDPR;
-    if (Camera.rotation === 0.0) {
-      TranslateX = (-Camera.target.x * Zoom) + Camera.offset.x;
-      TranslateY = (-Camera.target.y * Zoom) + Camera.offset.y;
-      if (SnapEnabled) {
-        TranslateX = SnapValue(TranslateX);
-        TranslateY = SnapValue(TranslateY);
-      };
-      if (pas.wilga_webgl.W_WebGLActive()) pas.wilga_webgl.W_WebGLSetCameraTransform(ScaleX * Zoom,0,0,ScaleY * Zoom,(ScaleX * TranslateX) + OffsetX,(ScaleY * TranslateY) + OffsetY);
-      pas.wilga_render_access.InvalidateTextTransformCache();
-      pas.wilga_render_access.WRender().gCtx.setTransform(ScaleX * Zoom,0,0,ScaleY * Zoom,(ScaleX * TranslateX) + OffsetX,(ScaleY * TranslateY) + OffsetY);
-    } else {
-      Cosine = Math.cos(Camera.rotation);
-      Sine = Math.sin(Camera.rotation);
-      MatrixA = Cosine * Zoom;
-      MatrixB = Sine * Zoom;
-      MatrixC = -Sine * Zoom;
-      MatrixD = Cosine * Zoom;
-      TranslateX = -Camera.target.x;
-      TranslateY = -Camera.target.y;
-      MatrixE = Camera.offset.x + ((MatrixA * TranslateX) + (MatrixC * TranslateY));
-      MatrixF = Camera.offset.y + ((MatrixB * TranslateX) + (MatrixD * TranslateY));
-      if (SnapEnabled) {
-        MatrixE = SnapValue(MatrixE);
-        MatrixF = SnapValue(MatrixF);
-      };
-      if (pas.wilga_webgl.W_WebGLActive()) pas.wilga_webgl.W_WebGLSetCameraTransform(ScaleX * MatrixA,ScaleY * MatrixB,ScaleX * MatrixC,ScaleY * MatrixD,(ScaleX * MatrixE) + OffsetX,(ScaleY * MatrixF) + OffsetY);
-      pas.wilga_render_access.InvalidateTextTransformCache();
-      pas.wilga_render_access.WRender().gCtx.setTransform(ScaleX * MatrixA,ScaleY * MatrixB,ScaleX * MatrixC,ScaleY * MatrixD,(ScaleX * MatrixE) + OffsetX,(ScaleY * MatrixF) + OffsetY);
-    };
+  this.DefaultCamera = function () {
+    var Result = pas.wilga_math.TCamera2D.$new();
+    Result.target.$assign(pas.wilga_math.Vec(0,0));
+    Result.offset.$assign(pas.wilga_math.Vec(0,0));
+    Result.rotation = 0.0;
+    Result.zoom = 1.0;
+    return Result;
+  };
+  this.BeginMode2D$1 = function (Camera) {
+    Camera.FDisplayed.$assign(Camera.Sample());
+    $impl.W_ApplyCamera(Camera.FDisplayed,false);
   };
   this.EndMode2D = function () {
     if (pas.wilga_webgl.W_WebGLActive()) pas.wilga_webgl.W_WebGLClearCameraTransform();
     pas.wilga_canvas.CanvasRestore();
   };
-  this.WithMode2D = function (Camera, Body) {
-    $mod.BeginMode2D(Camera);
-    try {
-      Body();
-    } finally {
-      $mod.EndMode2D();
-    };
+  this.WithMode2D$1 = function (Camera, Body) {
+    $mod.BeginMode2D$1(Camera);
+    $impl.W_RunCameraBody(Body);
   };
   this.ScreenToWorld = function (Position, Camera) {
     var Result = pas.wilga_math.TVector2.$new();
@@ -17303,8 +17410,92 @@ rtl.module("wilga_camera2d",["System","wilga_math","wilga_core_types"],function 
       OffsetX.set(dpr * ox);
       OffsetY.set(dpr * oy);
     };
+    $impl.W_ApplyCamera = function (Camera, AllowPixelSnap) {
+      var Zoom = 0.0;
+      var TranslateX = 0.0;
+      var TranslateY = 0.0;
+      var MatrixA = 0.0;
+      var MatrixB = 0.0;
+      var MatrixC = 0.0;
+      var MatrixD = 0.0;
+      var MatrixE = 0.0;
+      var MatrixF = 0.0;
+      var Cosine = 0.0;
+      var Sine = 0.0;
+      var SnapEnabled = false;
+      var ScaleX = 0.0;
+      var ScaleY = 0.0;
+      var OffsetX = 0.0;
+      var OffsetY = 0.0;
+      var SnapGrid = 0.0;
+      function SnapValue(v) {
+        var Result = 0.0;
+        if (v < 0) {
+          Result = pas.System.Trunc((v * SnapGrid) - 0.5) / SnapGrid}
+         else Result = pas.System.Trunc((v * SnapGrid) + 0.5) / SnapGrid;
+        return Result;
+      };
+      pas.wilga_canvas.CanvasSave();
+      Zoom = Camera.zoom;
+      if (Zoom === 0) Zoom = 1.0;
+      $impl.W_GetCameraScreenBase({get: function () {
+          return ScaleX;
+        }, set: function (v) {
+          ScaleX = v;
+        }},{get: function () {
+          return ScaleY;
+        }, set: function (v) {
+          ScaleY = v;
+        }},{get: function () {
+          return OffsetX;
+        }, set: function (v) {
+          OffsetX = v;
+        }},{get: function () {
+          return OffsetY;
+        }, set: function (v) {
+          OffsetY = v;
+        }});
+      SnapEnabled = AllowPixelSnap && (pas.wilga_render_access.WRender().gTextureModeDepth === 0) && !pas.wilga_render_access.WRender().gImageSmoothingWanted && (pas.wilga_render_access.WRender().gDPR > 0);
+      SnapGrid = pas.wilga_render_access.WRender().gDPR;
+      if (Camera.rotation === 0.0) {
+        TranslateX = (-Camera.target.x * Zoom) + Camera.offset.x;
+        TranslateY = (-Camera.target.y * Zoom) + Camera.offset.y;
+        if (SnapEnabled) {
+          TranslateX = SnapValue(TranslateX);
+          TranslateY = SnapValue(TranslateY);
+        };
+        if (pas.wilga_webgl.W_WebGLActive()) pas.wilga_webgl.W_WebGLSetCameraTransform(ScaleX * Zoom,0,0,ScaleY * Zoom,(ScaleX * TranslateX) + OffsetX,(ScaleY * TranslateY) + OffsetY);
+        pas.wilga_render_access.InvalidateTextTransformCache();
+        pas.wilga_render_access.WRender().gCtx.setTransform(ScaleX * Zoom,0,0,ScaleY * Zoom,(ScaleX * TranslateX) + OffsetX,(ScaleY * TranslateY) + OffsetY);
+      } else {
+        Cosine = Math.cos(Camera.rotation);
+        Sine = Math.sin(Camera.rotation);
+        MatrixA = Cosine * Zoom;
+        MatrixB = Sine * Zoom;
+        MatrixC = -Sine * Zoom;
+        MatrixD = Cosine * Zoom;
+        TranslateX = -Camera.target.x;
+        TranslateY = -Camera.target.y;
+        MatrixE = Camera.offset.x + ((MatrixA * TranslateX) + (MatrixC * TranslateY));
+        MatrixF = Camera.offset.y + ((MatrixB * TranslateX) + (MatrixD * TranslateY));
+        if (SnapEnabled) {
+          MatrixE = SnapValue(MatrixE);
+          MatrixF = SnapValue(MatrixF);
+        };
+        if (pas.wilga_webgl.W_WebGLActive()) pas.wilga_webgl.W_WebGLSetCameraTransform(ScaleX * MatrixA,ScaleY * MatrixB,ScaleX * MatrixC,ScaleY * MatrixD,(ScaleX * MatrixE) + OffsetX,(ScaleY * MatrixF) + OffsetY);
+        pas.wilga_render_access.InvalidateTextTransformCache();
+        pas.wilga_render_access.WRender().gCtx.setTransform(ScaleX * MatrixA,ScaleY * MatrixB,ScaleX * MatrixC,ScaleY * MatrixD,(ScaleX * MatrixE) + OffsetX,(ScaleY * MatrixF) + OffsetY);
+      };
+    };
+    $impl.W_RunCameraBody = function (Body) {
+      try {
+        Body();
+      } finally {
+        $mod.EndMode2D();
+      };
+    };
   };
-},["wilga_camera_math","wilga_render_access","wilga_canvas","wilga_webgl","wilga_presentation"]);
+},["wilga_camera_math","wilga_time","wilga_render_access","wilga_canvas","wilga_webgl","wilga_presentation"]);
 rtl.module("wilga_draw_batches",["System","JS","wilga_browser_types","wilga_math","wilga_color","wilga_state_types"],function () {
   "use strict";
   var $mod = this;
@@ -18504,6 +18695,39 @@ rtl.module("wilga_extras_assets",["System","JS","wilga_types","wilga_extras_hand
       this.StartScheduledItems();
       this.RefreshCounts();
     };
+    this.UnloadGroup = function (GroupName, KeepKey) {
+      var i = 0;
+      var groupKey = "";
+      var keep = "";
+      groupKey = pas.wilga_internal_util.NormalizeKey(GroupName);
+      keep = pas.wilga_internal_util.NormalizeKey(KeepKey);
+      for (var $l = 0, $end = rtl.length(this.FItems) - 1; $l <= $end; $l++) {
+        i = $l;
+        if ((this.FItems[i].groupName === groupKey) && ((keep === "") || (pas.wilga_internal_util.NormalizeKey(this.FItems[i].key) !== keep)) && (this.FItems[i].scheduled || (this.FItems[i].status !== 0))) {
+          this.CancelItem(i);
+          this.FItems[i].status = 0;
+          this.FItems[i].scheduled = false;
+          this.FItems[i].errorText = "";
+        };
+      };
+      this.RefreshCounts();
+    };
+    this.RetryGroup = function (GroupName) {
+      var i = 0;
+      var groupKey = "";
+      groupKey = pas.wilga_internal_util.NormalizeKey(GroupName);
+      for (var $l = 0, $end = rtl.length(this.FItems) - 1; $l <= $end; $l++) {
+        i = $l;
+        if (this.FItems[i].groupName === groupKey) {
+          this.CancelItem(i);
+          this.FItems[i].status = 0;
+          this.FItems[i].scheduled = this.FStarted;
+          this.FItems[i].errorText = "";
+        };
+      };
+      if (this.FStarted) this.StartScheduledItems();
+      this.RefreshCounts();
+    };
     this.Update = function () {
       var i = 0;
       var textureState = 0;
@@ -18594,6 +18818,11 @@ rtl.module("wilga_extras_assets",["System","JS","wilga_types","wilga_extras_hand
     this.GroupTotalCount = function (GroupName) {
       var Result = 0;
       Result = this.GroupCount(GroupName);
+      return Result;
+    };
+    this.HasKey = function (key) {
+      var Result = false;
+      Result = this.FindIndex(key) >= 0;
       return Result;
     };
     this.TextureHandle = function (key) {
@@ -22492,41 +22721,6 @@ rtl.module("wilga_gui",["System","wilga_gui_style","JS","Web","SysUtils","Math",
 rtl.module("wilga_hot_reload_bridge",["System"],function () {
   "use strict";
   var $mod = this;
-  this.W_HotReloadSetState = function (Assets, Level, Full) {
-    if (typeof window === 'undefined') return;
-    var mask = 0;
-    if (Assets) mask |= 1;
-    if (Level) mask |= 2;
-    if (Full) mask |= 4;
-    window.__wilgaHotReloadMask = mask;
-    window.__wilgaHotReloadAt =
-      (window.performance && window.performance.now) ? window.performance.now() : Date.now();
-  };
-  this.W_HotReloadInstallKeyGuard = function () {
-    if (typeof window === 'undefined' ||
-        typeof window.addEventListener !== 'function') return;
-    if (window.__wilgaHotReloadKeyGuard) return;
-    window.__wilgaHotReloadMask = 0;
-    window.__wilgaHotReloadAt = 0;
-    window.__wilgaHotReloadKeyGuard = function (e) {
-      var mask = window.__wilgaHotReloadMask | 0;
-      if (!mask) return;
-      var now = (window.performance && window.performance.now)
-        ? window.performance.now() : Date.now();
-      // Refresh window is set by Update; an unrefreshed mask means the loop
-      // stopped, so browser shortcuts must work again.
-      if (now - (window.__wilgaHotReloadAt || 0) > 1500) return;
-      var bit = 0;
-      var key = e.key || '';
-      if (key === 'F5' || e.keyCode === 116) bit = 1;
-      else if (key === 'F6' || e.keyCode === 117) bit = 2;
-      else if (key === 'F7' || e.keyCode === 118) bit = 4;
-      if (!bit || !(mask & bit)) return;
-      if (typeof e.preventDefault === 'function') e.preventDefault();
-      if (typeof e.stopPropagation === 'function') e.stopPropagation();
-    };
-    window.addEventListener('keydown', window.__wilgaHotReloadKeyGuard);
-  };
   this.W_HotReloadReset = function () {
     if (typeof window === 'undefined') return;
     window.__wilgaHotReloadMask = 0;
@@ -22537,31 +22731,10 @@ rtl.module("wilga_hot_reload",["System","Web","SysUtils","wilga_input","wilga_dr
   "use strict";
   var $mod = this;
   var $impl = $mod.$impl;
-  this.SetWilgaHotReloadActions = function (ReloadAssets, RestartLevel, FullReload) {
-    $impl.gHotReloadState.gReloadAssets = ReloadAssets;
-    $impl.gHotReloadState.gRestartLevel = RestartLevel;
-    $impl.gHotReloadState.gFullReload = FullReload;
-  };
   this.ClearWilgaHotReloadActions = function () {
     $impl.gHotReloadState.gReloadAssets = null;
     $impl.gHotReloadState.gRestartLevel = null;
     $impl.gHotReloadState.gFullReload = null;
-  };
-  this.UpdateWilgaHotReload = function () {
-    pas.wilga_hot_reload_bridge.W_HotReloadInstallKeyGuard();
-    pas.wilga_hot_reload_bridge.W_HotReloadSetState(false,false,false);
-    if (pas.wilga_input.IsKeyPressed(pas.wilga_input.KEY_F5)) {
-      window.console.log("Hot reload: assets");
-      if ($impl.gHotReloadState.gReloadAssets != null) $impl.gHotReloadState.gReloadAssets();
-    };
-    if (pas.wilga_input.IsKeyPressed(pas.wilga_input.KEY_F6)) {
-      window.console.log("Hot reload: restart level");
-      if ($impl.gHotReloadState.gRestartLevel != null) $impl.gHotReloadState.gRestartLevel();
-    };
-    if (pas.wilga_input.IsKeyPressed(pas.wilga_input.KEY_F7)) {
-      window.console.log("Hot reload: full reload");
-      if ($impl.gHotReloadState.gFullReload != null) $impl.gHotReloadState.gFullReload();
-    };
   };
   $mod.$implcode = function () {
     rtl.createClass($impl,"THotReloadState",pas.System.TObject,function () {
@@ -22596,7 +22769,7 @@ rtl.module("wilga_hot_reload",["System","Web","SysUtils","wilga_input","wilga_dr
     pas.wilga_lifecycle.W_RegisterRuntimeCleanupHook("extras.hot_reload",$impl.W_ResetHotReloadRuntime,0);
   };
 },["wilga_lifecycle","wilga_hot_reload_bridge"]);
-rtl.module("wilga_debug_overlay",["System","wilga_audio_state","wilga_metrics_access","SysUtils","JS","wilga_audio","wilga_time","wilga_window","wilga_draw_text","wilga_draw_shapes","wilga_color","wilga_core_types","wilga_metrics_state","wilga_lifecycle","wilga_scene_ui"],function () {
+rtl.module("wilga_debug_overlay",["System","wilga_audio_state","wilga_metrics_access","SysUtils","JS","wilga_audio","wilga_time","wilga_window","wilga_profiler","wilga_draw_text","wilga_draw_shapes","wilga_color","wilga_core_types","wilga_metrics_state","wilga_lifecycle","wilga_scene_ui"],function () {
   "use strict";
   var $mod = this;
   var $impl = $mod.$impl;
@@ -23276,12 +23449,6 @@ rtl.module("wilga_debug_console",["System","wilga_render_access","SysUtils","wil
 rtl.module("wilga_tools",["System","SysUtils","wilga_math","wilga_core_types","wilga_hot_reload","wilga_render_tests","wilga_tooling_overlay","wilga_debug_console"],function () {
   "use strict";
   var $mod = this;
-  this.SetWilgaHotReloadActions = function (ReloadAssets, RestartLevel, FullReload) {
-    pas.wilga_hot_reload.SetWilgaHotReloadActions(ReloadAssets,RestartLevel,FullReload);
-  };
-  this.UpdateWilgaHotReload = function () {
-    pas.wilga_hot_reload.UpdateWilgaHotReload();
-  };
   this.RunWilgaRenderSelfTests = function () {
     pas.wilga_render_tests.RunWilgaRenderSelfTests();
   };
@@ -23342,333 +23509,6 @@ rtl.module("helpers",["System","Math","SysUtils","wilga_async","wilga_audio","wi
       this.width = s.width;
       this.height = s.height;
       return this;
-    };
-  });
-  rtl.recNewT(this,"TFogParams",function () {
-    this.DensityPerMpx = 0.0;
-    this.MinRadius = 0.0;
-    this.MaxRadius = 0.0;
-    this.SpeedX = 0.0;
-    this.SpeedY = 0.0;
-    this.SpeedJitter = 0.0;
-    this.AlphaMin = 0.0;
-    this.AlphaMax = 0.0;
-    this.WrapMargin = 0.0;
-    this.Blur = 0.0;
-    this.Parallax = 0.0;
-    this.$new = function () {
-      var r = Object.create(this);
-      r.FillColor = pas.wilga_color.TColor.$new();
-      r.ShadowColor = pas.wilga_color.TColor.$new();
-      return r;
-    };
-    this.$eq = function (b) {
-      return (this.DensityPerMpx === b.DensityPerMpx) && (this.MinRadius === b.MinRadius) && (this.MaxRadius === b.MaxRadius) && (this.SpeedX === b.SpeedX) && (this.SpeedY === b.SpeedY) && (this.SpeedJitter === b.SpeedJitter) && (this.AlphaMin === b.AlphaMin) && (this.AlphaMax === b.AlphaMax) && (this.WrapMargin === b.WrapMargin) && (this.Blur === b.Blur) && (this.Parallax === b.Parallax) && this.FillColor.$eq(b.FillColor) && this.ShadowColor.$eq(b.ShadowColor);
-    };
-    this.$assign = function (s) {
-      this.DensityPerMpx = s.DensityPerMpx;
-      this.MinRadius = s.MinRadius;
-      this.MaxRadius = s.MaxRadius;
-      this.SpeedX = s.SpeedX;
-      this.SpeedY = s.SpeedY;
-      this.SpeedJitter = s.SpeedJitter;
-      this.AlphaMin = s.AlphaMin;
-      this.AlphaMax = s.AlphaMax;
-      this.WrapMargin = s.WrapMargin;
-      this.Blur = s.Blur;
-      this.Parallax = s.Parallax;
-      this.FillColor.$assign(s.FillColor);
-      this.ShadowColor.$assign(s.ShadowColor);
-      return this;
-    };
-  });
-  rtl.recNewT(this,"TFogCircle",function () {
-    this.Radius = 0.0;
-    this.BaseAlpha = 0.0;
-    this.$new = function () {
-      var r = Object.create(this);
-      r.Pos = pas.wilga_math.TVector2.$new();
-      r.Speed = pas.wilga_math.TVector2.$new();
-      return r;
-    };
-    this.$eq = function (b) {
-      return this.Pos.$eq(b.Pos) && (this.Radius === b.Radius) && this.Speed.$eq(b.Speed) && (this.BaseAlpha === b.BaseAlpha);
-    };
-    this.$assign = function (s) {
-      this.Pos.$assign(s.Pos);
-      this.Radius = s.Radius;
-      this.Speed.$assign(s.Speed);
-      this.BaseAlpha = s.BaseAlpha;
-      return this;
-    };
-  });
-  rtl.createClass(this,"TFogLayer",pas.System.TObject,function () {
-    this.$init = function () {
-      pas.System.TObject.$init.call(this);
-      this.FCircles = [];
-      this.FBounds = $mod.TRectD.$new();
-      this.FParams = $mod.TFogParams.$new();
-      this.FSeed = 0;
-    };
-    this.$final = function () {
-      this.FCircles = undefined;
-      this.FBounds = undefined;
-      this.FParams = undefined;
-      pas.System.TObject.$final.call(this);
-    };
-    this.Rnd = function () {
-      var Result = 0.0;
-      if (this.FSeed === 0) this.FSeed = 2463534242;
-      this.FSeed = rtl.lw(this.FSeed ^ rtl.lw(this.FSeed << 13));
-      this.FSeed = rtl.lw(this.FSeed ^ rtl.lw(this.FSeed >>> 17));
-      this.FSeed = rtl.lw(this.FSeed ^ rtl.lw(this.FSeed << 5));
-      Result = rtl.lw(this.FSeed & 0xFFFFFFFF) / 4294967295.0;
-      return Result;
-    };
-    this.RndRange = function (a, b) {
-      var Result = 0.0;
-      Result = a + ((b - a) * this.Rnd());
-      return Result;
-    };
-    this.Jitter = function (base, jitter) {
-      var Result = 0.0;
-      Result = base + this.RndRange(-jitter,+jitter);
-      return Result;
-    };
-    this.CountByMpx = function (bounds, perMpx) {
-      var Result = 0;
-      var areaMpx = 0.0;
-      var n = 0;
-      areaMpx = (bounds.width * bounds.height) / 1.0e6;
-      n = Math.round(areaMpx * perMpx);
-      if (n < 0) n = 0;
-      Result = n;
-      return Result;
-    };
-    this.Create$1 = function (bounds, params, seed) {
-      this.FBounds.$assign(bounds);
-      this.FParams.$assign(params);
-      this.FSeed = seed;
-      this.Rebuild();
-      return this;
-    };
-    this.SetBounds = function (bounds, doRebuild) {
-      this.FBounds.$assign(bounds);
-      if (doRebuild) this.Rebuild();
-    };
-    this.Rebuild = function () {
-      var n = 0;
-      var cols = 0;
-      var rows = 0;
-      var ix = 0;
-      var iy = 0;
-      var idx = 0;
-      var w = 0.0;
-      var h = 0.0;
-      var cellW = 0.0;
-      var cellH = 0.0;
-      var jitterX = 0.0;
-      var jitterY = 0.0;
-      var m = 0.0;
-      var gx = $mod.TRectD.$new();
-      var genArea = $mod.TRectD.$new();
-      var denom = 0.0;
-      var ratio = 0.0;
-      var wantCols = 0.0;
-      m = this.FParams.WrapMargin;
-      gx.x = this.FBounds.x - m;
-      gx.y = this.FBounds.y - m;
-      gx.width = this.FBounds.width + (2.0 * m);
-      gx.height = this.FBounds.height + (2.0 * m);
-      n = this.CountByMpx(gx,this.FParams.DensityPerMpx);
-      this.FCircles = rtl.arraySetLength(this.FCircles,$mod.TFogCircle,n);
-      if (n === 0) return;
-      w = this.FBounds.width;
-      h = this.FBounds.height;
-      genArea.$assign(gx);
-      denom = h;
-      if (denom <= 0) denom = 1.0;
-      ratio = w / denom;
-      wantCols = Math.sqrt(n * ratio);
-      cols = pas.System.Trunc(pas.Math.Ceil(wantCols));
-      if (cols <= 0) cols = 1;
-      rows = pas.System.Trunc(pas.Math.Ceil(n / cols));
-      if (rows <= 0) rows = 1;
-      cellW = genArea.width / cols;
-      cellH = genArea.height / rows;
-      jitterX = 0.4 * cellW;
-      jitterY = 0.4 * cellH;
-      idx = 0;
-      for (var $l = 0, $end = rows - 1; $l <= $end; $l++) {
-        iy = $l;
-        for (var $l1 = 0, $end1 = cols - 1; $l1 <= $end1; $l1++) {
-          ix = $l1;
-          if (idx > (rtl.length(this.FCircles) - 1)) break;
-          this.FCircles[idx].Pos.x = genArea.x + ((ix + 0.5) * cellW);
-          this.FCircles[idx].Pos.y = genArea.y + ((iy + 0.5) * cellH);
-          this.FCircles[idx].Pos.x += this.RndRange(-jitterX,+jitterX);
-          this.FCircles[idx].Pos.y += this.RndRange(-jitterY,+jitterY);
-          this.FCircles[idx].Radius = this.RndRange(this.FParams.MinRadius,this.FParams.MaxRadius);
-          this.FCircles[idx].Speed.x = this.Jitter(this.FParams.SpeedX,this.FParams.SpeedJitter);
-          this.FCircles[idx].Speed.y = this.Jitter(this.FParams.SpeedY,this.FParams.SpeedJitter);
-          this.FCircles[idx].BaseAlpha = this.RndRange(this.FParams.AlphaMin,this.FParams.AlphaMax);
-          idx += 1;
-        };
-      };
-    };
-    this.Update = function (dt) {
-      var i = 0;
-      var w = 0.0;
-      var h = 0.0;
-      var mx = 0.0;
-      var my = 0.0;
-      var dts = 0.0;
-      var p = pas.wilga_math.TVector2.$new();
-      if (dt > 5.0) {
-        dts = dt / 1000.0}
-       else dts = dt;
-      w = this.FBounds.width;
-      h = this.FBounds.height;
-      mx = this.FParams.WrapMargin;
-      my = this.FParams.WrapMargin;
-      for (var $l = 0, $end = rtl.length(this.FCircles) - 1; $l <= $end; $l++) {
-        i = $l;
-        p.$assign(pas.wilga_math.VecAdd(this.FCircles[i].Pos,pas.wilga_math.VecScale(this.FCircles[i].Speed,dts)));
-        if (p.x < (this.FBounds.x - mx)) {
-          p.x = this.FBounds.x + w + mx}
-         else if (p.x > (this.FBounds.x + w + mx)) p.x = this.FBounds.x - mx;
-        if (p.y < (this.FBounds.y - my)) {
-          p.y = this.FBounds.y + h + my}
-         else if (p.y > (this.FBounds.y + h + my)) p.y = this.FBounds.y - my;
-        this.FCircles[i].Pos.$assign(p);
-      };
-    };
-    this.Draw = function (cam) {
-      var i = 0;
-      var c = $mod.TFogCircle.$new();
-      var parOff = pas.wilga_math.TVector2.$new();
-      var cx = 0.0;
-      var cy = 0.0;
-      var r = 0.0;
-      var k = 0.0;
-      var aMin = 0.0;
-      var aMax = 0.0;
-      var alpha = 0.0;
-      var col = pas.wilga_color.TColor.$new();
-      var sw = 0;
-      var sh = 0;
-      k = 1.0 - this.FParams.Parallax;
-      parOff.$assign(pas.wilga_math.VecScale(pas.wilga_math.VecSub(cam.target,cam.offset),k));
-      sw = pas.wilga_window.GetScreenWidth();
-      sh = pas.wilga_window.GetScreenHeight();
-      aMin = $mod.Clamp01(this.FParams.AlphaMin);
-      aMax = $mod.Clamp01(this.FParams.AlphaMax);
-      for (var $l = 0, $end = rtl.length(this.FCircles) - 1; $l <= $end; $l++) {
-        i = $l;
-        c.$assign(this.FCircles[i]);
-        if (this.FParams.Parallax <= 1e-6) {
-          cx = ((c.Pos.x - cam.target.x) * cam.zoom) + cam.offset.x;
-          cy = ((c.Pos.y - cam.target.y) * cam.zoom) + cam.offset.y;
-          r = c.Radius * cam.zoom;
-        } else {
-          cx = c.Pos.x - parOff.x;
-          cy = c.Pos.y - parOff.y;
-          r = c.Radius;
-        };
-        if (((cx + r) < 0) || ((cy + r) < 0) || ((cx - r) > sw) || ((cy - r) > sh)) continue;
-        alpha = aMin + ((aMax - aMin) * $mod.Clamp01(c.BaseAlpha));
-        col.$assign(pas.wilga_color.ColorAlpha(this.FParams.FillColor,alpha));
-        pas.wilga_draw_shapes.DrawCircleGradient(Math.round(cx),Math.round(cy),Math.round(r),col,pas.wilga_color.ColorCreate(0,0,0,0));
-      };
-    };
-  });
-  rtl.createClass(this,"TFogSystem",pas.System.TObject,function () {
-    this.$init = function () {
-      pas.System.TObject.$init.call(this);
-      this.FLayers = [];
-      this.FWorld = $mod.TRectD.$new();
-    };
-    this.$final = function () {
-      this.FLayers = undefined;
-      this.FWorld = undefined;
-      pas.System.TObject.$final.call(this);
-    };
-    var LAYER_PARAMS$a$clone = function (a) {
-      var b = [];
-      b.length = 3;
-      for (var c = 0; c < 3; c++) b[c] = $mod.TFogParams.$clone(a[c]);
-      return b;
-    };
-    var LAYER_PARAMS = [$mod.TFogParams.$clone({DensityPerMpx: 8, MinRadius: 160, MaxRadius: 260, SpeedX: 10, SpeedY: 8, SpeedJitter: 8, AlphaMin: 0.18, AlphaMax: 0.32, Blur: 40, Parallax: 0.0, WrapMargin: 0.0, FillColor: pas.wilga_color.TColor.$new(), ShadowColor: pas.wilga_color.TColor.$new()}),$mod.TFogParams.$clone({DensityPerMpx: 12, MinRadius: 90, MaxRadius: 150, SpeedX: 22, SpeedY: 0, SpeedJitter: 12, AlphaMin: 0.16, AlphaMax: 0.28, Blur: 28, Parallax: 0.0, WrapMargin: 0.0, FillColor: pas.wilga_color.TColor.$new(), ShadowColor: pas.wilga_color.TColor.$new()}),$mod.TFogParams.$clone({DensityPerMpx: 16, MinRadius: 50, MaxRadius: 90, SpeedX: 0, SpeedY: -36, SpeedJitter: 14, AlphaMin: 0.12, AlphaMax: 0.22, Blur: 18, Parallax: 0.0, WrapMargin: 0.0, FillColor: pas.wilga_color.TColor.$new(), ShadowColor: pas.wilga_color.TColor.$new()})];
-    var LAYER_SEEDS = [12345,67890,13579];
-    this.BuildDefaultLayersForBounds = function (world) {
-      var i = 0;
-      var P = $mod.TFogParams.$new();
-      var margin = 0.0;
-      margin = 0.20 * Math.min(world.width,world.height);
-      for (i = 0; i <= 2; i++) {
-        P.$assign(LAYER_PARAMS[i]);
-        P.WrapMargin = margin;
-        P.FillColor.$assign(pas.wilga_color.ColorCreate(255,255,255,255));
-        P.ShadowColor.$assign(pas.wilga_color.ColorCreate(255,255,255,230));
-        this.FLayers = rtl.arraySetLength(this.FLayers,null,rtl.length(this.FLayers) + 1);
-        this.FLayers[rtl.length(this.FLayers) - 1] = $mod.TFogLayer.$create("Create$1",[world,P,LAYER_SEEDS[i]]);
-      };
-    };
-    this.Create$1 = function () {
-      this.FWorld.$assign($mod.ScreenRectD());
-      this.BuildDefaultLayersForBounds(this.FWorld);
-      return this;
-    };
-    this.RebuildForBounds = function (world) {
-      var i = 0;
-      this.FWorld.$assign(world);
-      for (var $l = 0, $end = rtl.length(this.FLayers) - 1; $l <= $end; $l++) {
-        i = $l;
-        this.FLayers[i].SetBounds(this.FWorld,true);
-      };
-    };
-    this.Update = function (dt) {
-      var i = 0;
-      for (var $l = 0, $end = rtl.length(this.FLayers) - 1; $l <= $end; $l++) {
-        i = $l;
-        this.FLayers[i].Update(dt);
-      };
-    };
-    this.DrawOverlay = function (cam) {
-      var i = 0;
-      for (var $l = 0, $end = rtl.length(this.FLayers) - 1; $l <= $end; $l++) {
-        i = $l;
-        this.FLayers[i].Draw(cam);
-      };
-    };
-    this.Clear = function () {
-      var i = 0;
-      for (var $l = 0, $end = rtl.length(this.FLayers) - 1; $l <= $end; $l++) {
-        i = $l;
-        rtl.free(this.FLayers,i);
-      };
-      this.FLayers = rtl.arraySetLength(this.FLayers,null,0);
-    };
-    this.RebuildCustom = function (world, layers, seeds) {
-      var i = 0;
-      var L = null;
-      var seedVal = 0;
-      this.Clear();
-      this.FWorld.$assign(world);
-      for (var $l = 0, $end = rtl.length(layers) - 1; $l <= $end; $l++) {
-        i = $l;
-        if (i <= (rtl.length(seeds) - 1)) {
-          seedVal = seeds[i]}
-         else seedVal = 12345 + (i * 111);
-        L = $mod.TFogLayer.$create("Create$1",[world,layers[i],seedVal]);
-        this.FLayers = rtl.arraySetLength(this.FLayers,null,rtl.length(this.FLayers) + 1);
-        this.FLayers[rtl.length(this.FLayers) - 1] = L;
-      };
-    };
-    this.Destroy = function () {
-      this.Clear();
-      pas.System.TObject.Destroy.call(this);
     };
   });
   this.SetShotSoundHandle = function (Handle) {
@@ -23746,14 +23586,6 @@ rtl.module("helpers",["System","Math","SysUtils","wilga_async","wilga_audio","wi
      else if (v > 1) {
       return 1}
      else return v;
-    return Result;
-  };
-  this.ScreenRectD = function () {
-    var Result = $mod.TRectD.$new();
-    Result.x = 0;
-    Result.y = 0;
-    Result.width = pas.wilga_window.GetScreenWidth();
-    Result.height = pas.wilga_window.GetScreenHeight();
     return Result;
   };
   this.RectD = function (x, y, w, h) {
@@ -23929,18 +23761,6 @@ rtl.module("unitgrid",["System","SysUtils","Math","wilga_math"],function () {
       this.Cells[cellIdx][n].GroupIdx = groupIdx;
       this.Cells[cellIdx][n].UnitIdx = unitIdx;
     };
-    this.Build = function (ABounds, ACellSize, GetCountGroups, GetCountUnits, GetPos) {
-      var g = 0;
-      var i = 0;
-      this.Resize(ABounds,ACellSize);
-      for (var $l = 0, $end = GetCountGroups() - 1; $l <= $end; $l++) {
-        g = $l;
-        for (var $l1 = 0, $end1 = GetCountUnits(g) - 1; $l1 <= $end1; $l1++) {
-          i = $l1;
-          this.AddUnit(GetPos(g,i),g,i);
-        };
-      };
-    };
     this.Nearest = function (p, ref, distance) {
       var Result = false;
       var a = 0;
@@ -24039,7 +23859,7 @@ rtl.module("unitgrid",["System","SysUtils","Math","wilga_math"],function () {
     $impl.MAX_ROWS = 320;
   };
 },[]);
-rtl.module("muzzle_effect",["System","SysUtils","wilga_draw_shapes","wilga_color","wilga_math","wilga_camera2d"],function () {
+rtl.module("muzzle_effect",["System","SysUtils","wilga_draw_shapes","wilga_color","wilga_math","wilga_camera2d","wilga_time","wilga_interpolation"],function () {
   "use strict";
   var $mod = this;
   var $impl = $mod.$impl;
@@ -24050,14 +23870,16 @@ rtl.module("muzzle_effect",["System","SysUtils","wilga_draw_shapes","wilga_color
     this.Seed = 0;
     this.$new = function () {
       var r = Object.create(this);
+      r.Motion = pas.wilga_interpolation.TMotionHistory2D.$new();
       r.Pos = pas.wilga_math.TVector2.$new();
       r.Vel = pas.wilga_math.TVector2.$new();
       return r;
     };
     this.$eq = function (b) {
-      return this.Pos.$eq(b.Pos) && this.Vel.$eq(b.Vel) && (this.Age === b.Age) && (this.Life === b.Life) && (this.Radius === b.Radius) && (this.Seed === b.Seed);
+      return this.Motion.$eq(b.Motion) && this.Pos.$eq(b.Pos) && this.Vel.$eq(b.Vel) && (this.Age === b.Age) && (this.Life === b.Life) && (this.Radius === b.Radius) && (this.Seed === b.Seed);
     };
     this.$assign = function (s) {
+      this.Motion.$assign(s.Motion);
       this.Pos.$assign(s.Pos);
       this.Vel.$assign(s.Vel);
       this.Age = s.Age;
@@ -24134,6 +23956,7 @@ rtl.module("muzzle_effect",["System","SysUtils","wilga_draw_shapes","wilga_color
         p.Pos.y = (this.DrawH * 0.5) + $impl.RandRange(-6.0,6.0);
         p.Vel.x = $impl.RandRange(-18.0,18.0);
         p.Vel.y = $impl.RandRange(-30.0,-10.0);
+        p.Motion.Reset();
         p.Age = 0.0;
         p.Life = $impl.RandRange(0.70,1.20);
         p.Radius = $impl.RandRange(10.0,18.0);
@@ -24160,6 +23983,7 @@ rtl.module("muzzle_effect",["System","SysUtils","wilga_draw_shapes","wilga_color
           this.Particles[i].$assign(this.Particles[n]);
           continue;
         };
+        if (dt > 0) p.Motion.Capture(pas.wilga_time.GetSimulationTick(),p.Pos,0);
         p.Pos.x = p.Pos.x + (p.Vel.x * dt);
         p.Pos.y = p.Pos.y + (p.Vel.y * dt);
         p.Vel.x = p.Vel.x * damp;
@@ -24182,7 +24006,9 @@ rtl.module("muzzle_effect",["System","SysUtils","wilga_draw_shapes","wilga_color
       var smokeR = 0;
       var emberR = 0;
       var flashT = 0.0;
+      var frame = pas.wilga_interpolation.TInterpolationFrame.$new();
       if (!this.Active || (this.DrawW <= 0) || (this.DrawH <= 0)) return;
+      frame.$assign(pas.wilga_time.GetInterpolationFrame());
       cx = dstX + (this.DrawW * 0.5);
       cy = dstY + (this.DrawH * 0.5);
       flashT = 1.0 - (this.FTime / this.FFlashTime);
@@ -24197,6 +24023,7 @@ rtl.module("muzzle_effect",["System","SysUtils","wilga_draw_shapes","wilga_color
       for (var $l = 0, $end = this.ParticleCount - 1; $l <= $end; $l++) {
         i = $l;
         p.$assign(this.Particles[i]);
+        p.Pos.$assign(p.Motion.PositionAt(frame,p.Pos));
         lifeT = p.Age / p.Life;
         alphaT = 1.0 - lifeT;
         if (alphaT <= 0.0) continue;
@@ -24485,14 +24312,10 @@ rtl.module("rts_input",["System","wilga_input","wilga_presentation","wilga_camer
     return Result;
   };
 });
-rtl.module("jednostki",["System","Web","Math","SysUtils","wilga_timing_state","wilga_internal_state","wilga_input","wilga_cursor","wilga_audio","wilga_window","wilga_camera2d","wilga_draw_text","wilga_draw_shapes","wilga_texture_resources","wilga_color","wilga_math","wilga_extras_handles","wilga_sprite_batch","wilga_extras_sprite","wilga_extras_util","helpers","unitgrid","muzzle_effect","crater_marks","rts_input"],function () {
+rtl.module("jednostki",["System","Web","Math","SysUtils","wilga_timing_state","wilga_internal_state","wilga_input","wilga_cursor","wilga_audio","wilga_time","wilga_window","wilga_camera2d","wilga_draw_text","wilga_draw_shapes","wilga_texture_resources","wilga_color","wilga_math","wilga_interpolation","wilga_extras_handles","wilga_sprite_batch","wilga_extras_sprite","wilga_extras_util","helpers","unitgrid","muzzle_effect","crater_marks","rts_input"],function () {
   "use strict";
   var $mod = this;
   var $impl = $mod.$impl;
-  this.GUnitsMoveMs = 0.0;
-  this.GUnitsCombatMs = 0.0;
-  this.GUnitsOverlapMs = 0.0;
-  this.GUnitsBoundsMs = 0.0;
   this.UnitsHillEnabled = false;
   this.GUnitsSystem = null;
   this.GArtilleryAlarmTimer = 0.0;
@@ -24510,6 +24333,22 @@ rtl.module("jednostki",["System","Web","Math","SysUtils","wilga_timing_state","w
   this.TUnitState = {"0": "usMoving", usMoving: 0, "1": "usWaiting", usWaiting: 1, "2": "usStuck", usStuck: 2};
   this.TCombatMode = {"0": "cmRanged", cmRanged: 0, "1": "cmBayonet", cmBayonet: 1};
   this.TMGAction = {"0": "mgNone", mgNone: 0, "1": "mgSettingUp", mgSettingUp: 1};
+  rtl.recNewT(this,"TUnitView",function () {
+    this.$new = function () {
+      var r = Object.create(this);
+      r.Motion = pas.wilga_interpolation.TMotionHistory2D.$new();
+      r.Displayed = pas.wilga_math.TVector2.$new();
+      return r;
+    };
+    this.$eq = function (b) {
+      return this.Motion.$eq(b.Motion) && this.Displayed.$eq(b.Displayed);
+    };
+    this.$assign = function (s) {
+      this.Motion.$assign(s.Motion);
+      this.Displayed.$assign(s.Displayed);
+      return this;
+    };
+  });
   rtl.recNewT(this,"TUnitRec",function () {
     this.Facing = 0.0;
     this.Selected = false;
@@ -24570,6 +24409,9 @@ rtl.module("jednostki",["System","Web","Math","SysUtils","wilga_timing_state","w
     this.$init = function () {
       pas.System.TObject.$init.call(this);
       this.FUnits = [];
+      this.FViews = [];
+      this.FWasDrawn = false;
+      this.FCenterMotion = pas.wilga_interpolation.TMotionHistory2D.$new();
       this.FDead = [];
       this.FDamageBatchDepth = 0;
       this.FPendingDeaths = 0;
@@ -24633,6 +24475,8 @@ rtl.module("jednostki",["System","Web","Math","SysUtils","wilga_timing_state","w
     };
     this.$final = function () {
       this.FUnits = undefined;
+      this.FViews = undefined;
+      this.FCenterMotion = undefined;
       this.FDead = undefined;
       this.FBoundsMin = undefined;
       this.FBoundsMax = undefined;
@@ -24655,6 +24499,22 @@ rtl.module("jednostki",["System","Web","Math","SysUtils","wilga_timing_state","w
       this.FTrenchSegTan = undefined;
       this.FLocalSlot = undefined;
       pas.System.TObject.$final.call(this);
+    };
+    this.SnapView = function () {
+      var i = 0;
+      this.FWasDrawn = false;
+      this.FCenterMotion.Reset();
+      for (var $l = 0, $end = rtl.length(this.FViews) - 1; $l <= $end; $l++) {
+        i = $l;
+        this.FViews[i].Motion.Reset();
+      };
+    };
+    this.DisplayedPos = function (i) {
+      var Result = pas.wilga_math.TVector2.$new();
+      if (this.FWasDrawn) {
+        Result.$assign(this.FViews[i].Displayed)}
+       else Result.$assign(this.FUnits[i].Pos);
+      return Result;
     };
     this.PositionsChanged = function () {
       this.FBoundsValid = false;
@@ -24698,6 +24558,7 @@ rtl.module("jednostki",["System","Web","Math","SysUtils","wilga_timing_state","w
         if (this.FDead[i]) continue;
         if (n !== i) {
           this.FUnits[n].$assign(this.FUnits[i]);
+          this.FViews[n].$assign(this.FViews[i]);
           this.FStartPos[n].$assign(this.FStartPos[i]);
           this.FTgtPos[n].$assign(this.FTgtPos[i]);
           this.FStartFacing[n] = this.FStartFacing[i];
@@ -24713,6 +24574,7 @@ rtl.module("jednostki",["System","Web","Math","SysUtils","wilga_timing_state","w
         n += 1;
       };
       this.FUnits = rtl.arraySetLength(this.FUnits,$mod.TUnitRec,n);
+      this.FViews = rtl.arraySetLength(this.FViews,$mod.TUnitView,n);
       this.FDead = rtl.arraySetLength(this.FDead,false,n);
       this.FStartPos = rtl.arraySetLength(this.FStartPos,pas.wilga_math.TVector2,n);
       this.FTgtPos = rtl.arraySetLength(this.FTgtPos,pas.wilga_math.TVector2,n);
@@ -24824,7 +24686,6 @@ rtl.module("jednostki",["System","Web","Math","SysUtils","wilga_timing_state","w
       var isRanged = false;
       var inRange = false;
       var artRange = 0.0;
-      var stepDir = pas.wilga_math.TVector2.$new();
       var desiredDist = 0.0;
       var moveEps = 0.0;
       var movedThisFrame = false;
@@ -24833,9 +24694,6 @@ rtl.module("jednostki",["System","Web","Math","SysUtils","wilga_timing_state","w
       var chargeTravel = 0.0;
       var chargeAlignment = 0.0;
       var wantReady = false;
-      var microMoveLen = 0.0;
-      var neededMove = 0.0;
-      var microMoveVec = pas.wilga_math.TVector2.$new();
       var muzzlePos = pas.wilga_math.TVector2.$new();
       var maxStep = 0.0;
       var closingPhase = false;
@@ -25218,44 +25076,17 @@ rtl.module("jednostki",["System","Web","Math","SysUtils","wilga_timing_state","w
           dir.$assign(pas.wilga_math.VecSub(tgtPos,myPos));
           if ((dir.x !== 0) || (dir.y !== 0)) this.FUnits[i].Facing = Math.atan2(dir.y,dir.x);
           maxStep = this.FMoveSpeed * dt;
-          microMoveLen = 0.0;
           if (!((uType === 3) && anyMG && ((groupMinDist <= 1000) || (this.FMGAction !== 0)))) {
             if (!closingPhase) {
-              if (isRanged) {
-                d = pas.wilga_math.VecDistance(myPos,tgtPos);
-                if (uType === 4) {
-                  if (!inRange) {
-                    if (d > 1e-6) {
-                      stepDir.$assign(pas.wilga_math.VecScale(dir,1.0 / d))}
-                     else stepDir.$assign($impl.V2(0,0));
-                    this.FUnits[i].Pos.$assign(pas.wilga_math.VecAdd(this.FUnits[i].Pos,pas.wilga_math.VecScale(stepDir,Math.min(maxStep,d))));
-                  };
-                } else {
-                  desiredDist = rng - 10;
-                  if (desiredDist < 22) desiredDist = 22 + 2.0;
-                  if (d > desiredDist) {
-                    if (d > 1e-6) {
-                      stepDir.$assign(pas.wilga_math.VecScale(dir,1.0 / d))}
-                     else stepDir.$assign($impl.V2(0,0));
-                    neededMove = d - desiredDist;
-                    microMoveLen = Math.min(neededMove,maxStep);
-                    microMoveVec.$assign(pas.wilga_math.VecScale(stepDir,microMoveLen));
-                    this.FUnits[i].Pos.$assign(pas.wilga_math.VecAdd(this.FUnits[i].Pos,microMoveVec));
-                  } else if (d < (22 + 4.0)) {
-                    if (d > 1e-6) {
-                      stepDir.$assign(pas.wilga_math.VecScale(dir,-1.0 / d))}
-                     else stepDir.$assign($impl.V2(0,0));
-                    microMoveLen = maxStep;
-                    this.FUnits[i].Pos.$assign(pas.wilga_math.VecAdd(this.FUnits[i].Pos,pas.wilga_math.VecScale(stepDir,microMoveLen)));
-                  };
-                };
+              if (isRanged) d = pas.wilga_math.VecDistance(myPos,tgtPos);
+              if (!isRanged || (uType === 4)) {
+                if (!inRange) $impl.MoveAlong(this.FUnits[i].Pos,dir,d,Math.min(maxStep,d));
               } else {
-                if (!inRange) {
-                  if (d > 1e-6) {
-                    stepDir.$assign(pas.wilga_math.VecScale(dir,1.0 / d))}
-                   else stepDir.$assign($impl.V2(0,0));
-                  this.FUnits[i].Pos.$assign(pas.wilga_math.VecAdd(this.FUnits[i].Pos,pas.wilga_math.VecScale(stepDir,Math.min(maxStep,d))));
-                };
+                desiredDist = rng - 10;
+                if (desiredDist < 22) desiredDist = 22 + 2.0;
+                if (d > desiredDist) {
+                  $impl.MoveAlong(this.FUnits[i].Pos,dir,d,Math.min(d - desiredDist,maxStep))}
+                 else if (d < (22 + 4.0)) $impl.MoveAlong(this.FUnits[i].Pos,dir,d,-maxStep);
               };
             };
           };
@@ -25779,6 +25610,7 @@ rtl.module("jednostki",["System","Web","Math","SysUtils","wilga_timing_state","w
     this.ApplyLayoutImmediate = function (localSlots) {
       var i = 0;
       var p = pas.wilga_math.TVector2.$new();
+      this.SnapView();
       this.PositionsChanged();
       for (var $l = 0, $end = rtl.length(this.FUnits) - 1; $l <= $end; $l++) {
         i = $l;
@@ -25924,6 +25756,7 @@ rtl.module("jednostki",["System","Web","Math","SysUtils","wilga_timing_state","w
     this.Create$1 = function (count, center, facing, spacing) {
       var i = 0;
       this.FUnits = rtl.arraySetLength(this.FUnits,$mod.TUnitRec,count);
+      this.FViews = rtl.arraySetLength(this.FViews,$mod.TUnitView,count);
       this.FDead = rtl.arraySetLength(this.FDead,false,count);
       this.FPrevPos = rtl.arraySetLength(this.FPrevPos,pas.wilga_math.TVector2,count);
       for (var $l = 0, $end = count - 1; $l <= $end; $l++) {
@@ -26446,6 +26279,7 @@ rtl.module("jednostki",["System","Web","Math","SysUtils","wilga_timing_state","w
       var anchorTan = pas.wilga_math.TVector2.$new();
       var unitTan = pas.wilga_math.TVector2.$new();
       var p = pas.wilga_math.TVector2.$new();
+      this.SnapView();
       this.PositionsChanged();
       n = this.Count();
       if ((n > 0) && (rtl.length(this.FTrenchPath) >= 2)) {
@@ -26528,6 +26362,7 @@ rtl.module("jednostki",["System","Web","Math","SysUtils","wilga_timing_state","w
       var tex = pas.wilga_browser_types.TTexture.$new();
       var scale = 0.0;
       var drawPos = pas.wilga_math.TVector2.$new();
+      var frame = pas.wilga_interpolation.TInterpolationFrame.$new();
       var baseSprite = pas.wilga_extras_sprite.TSprite.$new();
       var sprite = pas.wilga_extras_sprite.TSprite.$new();
       var markerSprite = pas.wilga_extras_sprite.TSprite.$new();
@@ -26569,9 +26404,12 @@ rtl.module("jednostki",["System","Web","Math","SysUtils","wilga_timing_state","w
           markerTex.$assign($impl.GMarkerTexRed)}
          else markerTex.$assign($impl.GMarkerTexGreen);
       };
+      frame.$assign(pas.wilga_time.GetInterpolationFrame());
+      this.FWasDrawn = true;
       for (var $l = 0, $end = rtl.length(this.FUnits) - 1; $l <= $end; $l++) {
         i = $l;
-        drawPos.$assign(this.FUnits[i].Pos);
+        drawPos.$assign(this.FViews[i].Motion.PositionAt(frame,this.FUnits[i].Pos));
+        this.FViews[i].Displayed.$assign(drawPos);
         sprite.$assign(baseSprite);
         sprite.position.$assign(drawPos);
         pas.wilga_sprite_batch.BatchSprite(sprite);
@@ -26583,7 +26421,7 @@ rtl.module("jednostki",["System","Web","Math","SysUtils","wilga_timing_state","w
         for (var $l1 = 0, $end1 = rtl.length(this.FUnits) - 1; $l1 <= $end1; $l1++) {
           i = $l1;
           if (!this.FUnits[i].Selected) continue;
-          drawPos.$assign(this.FUnits[i].Pos);
+          drawPos.$assign(this.FViews[i].Displayed);
           sprW = baseSprite.src.width * scale;
           outlineRx = sprW * 0.38;
           outlineRy = sprW * 0.12;
@@ -26598,7 +26436,7 @@ rtl.module("jednostki",["System","Web","Math","SysUtils","wilga_timing_state","w
         };
       };
       if ((this.FMGAction !== 0) && (this.FMGTimeLeft > 0.0)) {
-        c.$assign(this.FCenter);
+        c.$assign(this.FCenterMotion.PositionAt(frame,this.FCenter));
         if (this.FMGAction === 1) pas.wilga_draw_text.DrawText(pas.SysUtils.Format("ROZSTAWIA: %.1fs",pas.System.VarRecs(3,this.FMGTimeLeft)),Math.round(c.x) - 80,Math.round(c.y) - 50,16,pas.wilga_color.RED);
       };
     };
@@ -27050,7 +26888,7 @@ rtl.module("jednostki",["System","Web","Math","SysUtils","wilga_timing_state","w
         i = $l;
         for (var $l1 = 0, $end1 = this.FGroups[i].Count() - 1; $l1 <= $end1; $l1++) {
           u = $l1;
-          p.$assign(this.FGroups[i].UnitPos(u));
+          p.$assign(this.FGroups[i].DisplayedPos(u));
           distSq = pas.System.Sqr$1(p.x - clickWorld.x) + pas.System.Sqr$1(p.y - clickWorld.y);
           if (distSq <= bestDistSq) {
             bestDistSq = distSq;
@@ -27068,8 +26906,6 @@ rtl.module("jednostki",["System","Web","Math","SysUtils","wilga_timing_state","w
     this.SelectGroupsInRect = function (a, b, ctrl) {
       var lo = pas.wilga_math.TVector2.$new();
       var hi = pas.wilga_math.TVector2.$new();
-      var gMin = pas.wilga_math.TVector2.$new();
-      var gMax = pas.wilga_math.TVector2.$new();
       var p = pas.wilga_math.TVector2.$new();
       var i = 0;
       var u = 0;
@@ -27081,9 +26917,9 @@ rtl.module("jednostki",["System","Web","Math","SysUtils","wilga_timing_state","w
         i = $l;
         g = this.FGroups[i];
         inside = false;
-        if (g.FastBounds(gMin,gMax) && (gMax.x >= lo.x) && (gMin.x <= hi.x) && (gMax.y >= lo.y) && (gMin.y <= hi.y)) for (var $l1 = 0, $end1 = g.Count() - 1; $l1 <= $end1; $l1++) {
+        for (var $l1 = 0, $end1 = g.Count() - 1; $l1 <= $end1; $l1++) {
           u = $l1;
-          p.$assign(g.UnitPos(u));
+          p.$assign(g.DisplayedPos(u));
           if ((p.x >= lo.x) && (p.x <= hi.x) && (p.y >= lo.y) && (p.y <= hi.y)) {
             inside = true;
             break;
@@ -27139,7 +26975,12 @@ rtl.module("jednostki",["System","Web","Math","SysUtils","wilga_timing_state","w
     };
     this.Destroy = function () {
       this.Clear();
-      if ($mod.GUnitsSystem === this) $mod.GUnitsSystem = null;
+      if ($mod.GUnitsSystem === this) {
+        $mod.GUnitsSystem = null;
+        pas.wilga_texture_resources.ReleaseTexture($impl.GMarkerTexGreen);
+        pas.wilga_texture_resources.ReleaseTexture($impl.GMarkerTexRed);
+        $impl.GMarkerTexReady = false;
+      };
       pas.System.TObject.Destroy.call(this);
     };
     this.Clear = function () {
@@ -27167,7 +27008,6 @@ rtl.module("jednostki",["System","Web","Math","SysUtils","wilga_timing_state","w
           this.p.gOverlapGrid = v;
         }});
       $impl.gOverlapRefs = rtl.arraySetLength($impl.gOverlapRefs,pas.unitgrid.TUnitRef,0);
-      $impl.gUnitOffsets = rtl.arraySetLength($impl.gUnitOffsets,0,0);
       $impl.gOverlapRevision = -1;
       $impl.gOverlapUnsettled = true;
       this.FStickyTarget = null;
@@ -27267,7 +27107,7 @@ rtl.module("jednostki",["System","Web","Math","SysUtils","wilga_timing_state","w
           if (this.FGroups[i].GetFaction() === 2) {
             for (var $l1 = 0, $end1 = this.FGroups[i].Count() - 1; $l1 <= $end1; $l1++) {
               u = $l1;
-              p.$assign(this.FGroups[i].UnitPos(u));
+              p.$assign(this.FGroups[i].DisplayedPos(u));
               distSq = pas.System.Sqr$1(p.x - world.x) + pas.System.Sqr$1(p.y - world.y);
               if (distSq <= bestDistSq) {
                 bestDistSq = distSq;
@@ -27307,6 +27147,23 @@ rtl.module("jednostki",["System","Web","Math","SysUtils","wilga_timing_state","w
       this.HandleFormationHotkeys();
       this.HandleRotateHotkeys(dt);
     };
+    this.BeginUpdate = function (dt) {
+      var tick = 0;
+      var i = 0;
+      var j = 0;
+      var group = null;
+      if (dt <= 0) return;
+      tick = pas.wilga_time.GetSimulationTick();
+      for (var $l = 0, $end = rtl.length(this.FGroups) - 1; $l <= $end; $l++) {
+        i = $l;
+        group = this.FGroups[i];
+        group.FCenterMotion.Capture(tick,group.FCenter,0);
+        for (var $l1 = 0, $end1 = rtl.length(group.FUnits) - 1; $l1 <= $end1; $l1++) {
+          j = $l1;
+          group.FViews[j].Motion.Capture(tick,group.FUnits[j].Pos,0);
+        };
+      };
+    };
     var COMBAT_TICK = 0.05;
     var FAR_UPDATE_PADDING = 480.0;
     var OVERLAP_TICK = 0.05;
@@ -27324,7 +27181,6 @@ rtl.module("jednostki",["System","Web","Math","SysUtils","wilga_timing_state","w
       var groupMin = pas.wilga_math.TVector2.$new();
       var groupMax = pas.wilga_math.TVector2.$new();
       var pad = 0.0;
-      var phaseStart = 0.0;
       var activeGroup = false;
       this.FCombatTimer = this.FCombatTimer + dt;
       combatSteps = Math.min(8,pas.System.Trunc((this.FCombatTimer + 1e-9) / 0.05));
@@ -27339,7 +27195,6 @@ rtl.module("jednostki",["System","Web","Math","SysUtils","wilga_timing_state","w
        else pad = 480;
       padMin.$assign($impl.V2(viewMin.x - pad,viewMin.y - pad));
       padMax.$assign($impl.V2(viewMax.x + pad,viewMax.y + pad));
-      phaseStart = window.performance.now();
       for (var $l = 0, $end = groupCount - 1; $l <= $end; $l++) {
         i = $l;
         if (!this.FGroups[i].FastBounds(groupMin,groupMax)) continue;
@@ -27347,8 +27202,6 @@ rtl.module("jednostki",["System","Web","Math","SysUtils","wilga_timing_state","w
         this.FGroups[i].UpdateWithCulling(dt,activeGroup);
         if ((this.FStickyTarget !== null) && (this.FStickyTarget.Count() === 0)) this.FStickyTarget = null;
       };
-      $mod.GUnitsMoveMs = ($mod.GUnitsMoveMs + window.performance.now()) - phaseStart;
-      phaseStart = window.performance.now();
       if (doCombat) for (var $l1 = 1, $end1 = combatSteps; $l1 <= $end1; $l1++) {
         step = $l1;
         for (var $l2 = 0, $end2 = groupCount - 1; $l2 <= $end2; $l2++) {
@@ -27356,8 +27209,6 @@ rtl.module("jednostki",["System","Web","Math","SysUtils","wilga_timing_state","w
           this.FGroups[i].UpdateCombat(0.05);
         };
       };
-      $mod.GUnitsCombatMs = ($mod.GUnitsCombatMs + window.performance.now()) - phaseStart;
-      phaseStart = window.performance.now();
       this.FOverlapTimer = this.FOverlapTimer + dt;
       if (this.FOverlapTimer >= 0.05) {
         this.FOverlapTimer = this.FOverlapTimer - (pas.Math.Floor(this.FOverlapTimer / 0.05) * 0.05);
@@ -27371,8 +27222,6 @@ rtl.module("jednostki",["System","Web","Math","SysUtils","wilga_timing_state","w
             this.p.FGroups = v;
           }},world,10.0,1,35.0);
       };
-      $mod.GUnitsOverlapMs = ($mod.GUnitsOverlapMs + window.performance.now()) - phaseStart;
-      phaseStart = window.performance.now();
       for (var $l3 = 0, $end3 = groupCount - 1; $l3 <= $end3; $l3++) {
         i = $l3;
         this.KeepGroupInWorld({a: i, p: this.FGroups, get: function () {
@@ -27385,7 +27234,6 @@ rtl.module("jednostki",["System","Web","Math","SysUtils","wilga_timing_state","w
         i = $l4;
         this.FGroups[i].CommitPrevPositions();
       };
-      $mod.GUnitsBoundsMs = ($mod.GUnitsBoundsMs + window.performance.now()) - phaseStart;
     };
     this.DrawGround = function (cam) {
       var $Self = this;
@@ -27419,6 +27267,7 @@ rtl.module("jednostki",["System","Web","Math","SysUtils","wilga_timing_state","w
       groupCount = rtl.length(this.FGroups);
       for (var $l = 0, $end = groupCount - 1; $l <= $end; $l++) {
         i = $l;
+        this.FGroups[i].FWasDrawn = false;
         if (!this.FGroups[i].FastBounds(groupMin,groupMax)) continue;
         if ((groupMax.x < (viewMin.x - 64.0)) || (groupMin.x > (viewMax.x + 64.0)) || (groupMax.y < (viewMin.y - 64.0)) || (groupMin.y > (viewMax.y + 64.0))) continue;
         this.FGroups[i].Draw();
@@ -27558,21 +27407,6 @@ rtl.module("jednostki",["System","Web","Math","SysUtils","wilga_timing_state","w
     var bounds = pas.wilga_math.TRectangle.$new();
     var maxIter = 0;
     var totalUnits = 0;
-    function GetCountGroups() {
-      var Result = 0;
-      Result = rtl.length(Groups.get());
-      return Result;
-    };
-    function GetCountUnits(gidx) {
-      var Result = 0;
-      Result = rtl.length(Groups.get()[gidx].FUnits);
-      return Result;
-    };
-    function GetPos(gidx, iidx) {
-      var Result = pas.wilga_math.TVector2.$new();
-      Result.$assign(Groups.get()[gidx].FUnits[iidx].Pos);
-      return Result;
-    };
     function ChosenCell() {
       var Result = 0.0;
       if (CellSize > 0) return CellSize;
@@ -27628,71 +27462,74 @@ rtl.module("jednostki",["System","Web","Math","SysUtils","wilga_timing_state","w
     if (IsEmptyRect(bounds)) ComputeBoundsFromUnits(bounds);
     maxIter = Iterations;
     if (maxIter < 1) maxIter = 1;
-    $impl.gUnitOffsets = rtl.arraySetLength($impl.gUnitOffsets,0,rtl.length(Groups.get()) + 1);
-    $impl.gUnitOffsets[0] = 0;
+    totalUnits = 0;
     for (var $l = 0, $end = rtl.length(Groups.get()) - 1; $l <= $end; $l++) {
       g = $l;
-      $impl.gUnitOffsets[g + 1] = $impl.gUnitOffsets[g] + rtl.length(Groups.get()[g].FUnits);
+      totalUnits += rtl.length(Groups.get()[g].FUnits);
     };
-    totalUnits = $impl.gUnitOffsets[rtl.length($impl.gUnitOffsets) - 1];
+    if (totalUnits < 2) return;
     if (rtl.length($impl.gOverlapRefs) < totalUnits) $impl.gOverlapRefs = rtl.arraySetLength($impl.gOverlapRefs,pas.unitgrid.TUnitRef,totalUnits);
     if ($impl.gOverlapGrid === null) $impl.gOverlapGrid = pas.unitgrid.TUnitGrid.$create("Create$1");
     grid = $impl.gOverlapGrid;
-    try {
-      for (var $l1 = 1, $end1 = maxIter; $l1 <= $end1; $l1++) {
-        it = $l1;
-        grid.Build(bounds,ChosenCell(),GetCountGroups,GetCountUnits,GetPos);
-        for (var $l2 = 0, $end2 = rtl.length(Groups.get()) - 1; $l2 <= $end2; $l2++) {
-          g = $l2;
-          for (var $l3 = 0, $end3 = rtl.length(Groups.get()[g].FUnits) - 1; $l3 <= $end3; $l3++) {
-            i = $l3;
-            p.$assign(Groups.get()[g].FUnits[i].Pos);
-            grid.QueryNeighbors(p,minDist,{p: $impl, get: function () {
-                return this.p.gOverlapRefs;
-              }, set: function (v) {
-                this.p.gOverlapRefs = v;
-              }},{get: function () {
-                return cnt;
-              }, set: function (v) {
-                cnt = v;
-              }});
-            for (var $l4 = 0, $end4 = cnt - 1; $l4 <= $end4; $l4++) {
-              n = $l4;
-              ng = $impl.gOverlapRefs[n].GroupIdx;
-              ni = $impl.gOverlapRefs[n].UnitIdx;
-              if ((ng < 0) || (ng > (rtl.length(Groups.get()) - 1))) continue;
-              if ((ni < 0) || (ni > (rtl.length(Groups.get()[ng].FUnits) - 1))) continue;
-              if ((ng < g) || ((ng === g) && (ni <= i))) continue;
-              q.$assign(Groups.get()[ng].FUnits[ni].Pos);
-              dx = q.x - p.x;
-              dy = q.y - p.y;
+    for (var $l1 = 1, $end1 = maxIter; $l1 <= $end1; $l1++) {
+      it = $l1;
+      grid.Resize(bounds,ChosenCell());
+      for (var $l2 = 0, $end2 = rtl.length(Groups.get()) - 1; $l2 <= $end2; $l2++) {
+        g = $l2;
+        for (var $l3 = 0, $end3 = rtl.length(Groups.get()[g].FUnits) - 1; $l3 <= $end3; $l3++) {
+          i = $l3;
+          grid.AddUnit(Groups.get()[g].FUnits[i].Pos,g,i);
+        };
+      };
+      for (var $l4 = 0, $end4 = rtl.length(Groups.get()) - 1; $l4 <= $end4; $l4++) {
+        g = $l4;
+        for (var $l5 = 0, $end5 = rtl.length(Groups.get()[g].FUnits) - 1; $l5 <= $end5; $l5++) {
+          i = $l5;
+          p.$assign(Groups.get()[g].FUnits[i].Pos);
+          grid.QueryNeighbors(p,minDist,{p: $impl, get: function () {
+              return this.p.gOverlapRefs;
+            }, set: function (v) {
+              this.p.gOverlapRefs = v;
+            }},{get: function () {
+              return cnt;
+            }, set: function (v) {
+              cnt = v;
+            }});
+          for (var $l6 = 0, $end6 = cnt - 1; $l6 <= $end6; $l6++) {
+            n = $l6;
+            ng = $impl.gOverlapRefs[n].GroupIdx;
+            ni = $impl.gOverlapRefs[n].UnitIdx;
+            if ((ng < 0) || (ng > (rtl.length(Groups.get()) - 1))) continue;
+            if ((ni < 0) || (ni > (rtl.length(Groups.get()[ng].FUnits) - 1))) continue;
+            if ((ng < g) || ((ng === g) && (ni <= i))) continue;
+            q.$assign(Groups.get()[ng].FUnits[ni].Pos);
+            dx = q.x - p.x;
+            dy = q.y - p.y;
+            dist2 = (dx * dx) + (dy * dy);
+            if (dist2 >= (minDist2 - 0.0001)) continue;
+            $impl.gOverlapUnsettled = true;
+            Groups.get()[g].PositionsChanged();
+            Groups.get()[ng].PositionsChanged();
+            if (dist2 < 1e-12) {
+              dx = 1e-3;
+              dy = 0;
               dist2 = (dx * dx) + (dy * dy);
-              if (dist2 >= (minDist2 - 0.0001)) continue;
-              $impl.gOverlapUnsettled = true;
-              Groups.get()[g].PositionsChanged();
-              Groups.get()[ng].PositionsChanged();
-              if (dist2 < 1e-12) {
-                dx = 1e-3;
-                dy = 0;
-                dist2 = (dx * dx) + (dy * dy);
-              };
-              invDist = 1.0 / Math.sqrt(dist2);
-              overlap = minDist - (1.0 / invDist);
-              overlapCap = overlap;
-              if (overlapCap > (0.75 * minDist)) overlapCap = 0.75 * minDist;
-              nx = dx * invDist;
-              ny = dy * invDist;
-              p.x = p.x - (nx * (0.5 * overlapCap));
-              p.y = p.y - (ny * (0.5 * overlapCap));
-              q.x = q.x + (nx * (0.5 * overlapCap));
-              q.y = q.y + (ny * (0.5 * overlapCap));
-              Groups.get()[g].FUnits[i].Pos.$assign(p);
-              Groups.get()[ng].FUnits[ni].Pos.$assign(q);
             };
+            invDist = 1.0 / Math.sqrt(dist2);
+            overlap = minDist - (1.0 / invDist);
+            overlapCap = overlap;
+            if (overlapCap > (0.75 * minDist)) overlapCap = 0.75 * minDist;
+            nx = dx * invDist;
+            ny = dy * invDist;
+            p.x = p.x - (nx * (0.5 * overlapCap));
+            p.y = p.y - (ny * (0.5 * overlapCap));
+            q.x = q.x + (nx * (0.5 * overlapCap));
+            q.y = q.y + (ny * (0.5 * overlapCap));
+            Groups.get()[g].FUnits[i].Pos.$assign(p);
+            Groups.get()[ng].FUnits[ni].Pos.$assign(q);
           };
         };
       };
-    } finally {
     };
     $impl.gOverlapRevision = $impl.gSpatialRevision;
   };
@@ -27706,7 +27543,6 @@ rtl.module("jednostki",["System","Web","Math","SysUtils","wilga_timing_state","w
     $impl.gSplashGridWorldValid = false;
     $impl.gOverlapGrid = null;
     $impl.gOverlapRefs = [];
-    $impl.gUnitOffsets = [];
     $impl.gSpatialRevision = 0;
     $impl.gOverlapRevision = -1;
     $impl.gOverlapUnsettled = true;
@@ -27893,6 +27729,13 @@ rtl.module("jednostki",["System","Web","Math","SysUtils","wilga_timing_state","w
       $impl.BakeMarkerTexture("rgba(72,230,96,0.88)",$impl.GMarkerTexGreen);
       $impl.BakeMarkerTexture("rgba(235,64,52,0.88)",$impl.GMarkerTexRed);
     };
+    $impl.MoveAlong = function (pos, direction, distance, step) {
+      var inv = 0.0;
+      if (distance <= 1e-6) return;
+      inv = 1.0 / distance;
+      pos.x = pos.x + (direction.x * inv * step);
+      pos.y = pos.y + (direction.y * inv * step);
+    };
     $impl.GrenadeButtonRect = function () {
       var Result = pas.helpers.TRectD.$new();
       Result.$assign(pas.helpers.RectD(pas.wilga_window.GetScreenWidth() - pas.wilga_extras_util.UISpacing(220),pas.wilga_window.GetScreenHeight() - pas.wilga_extras_util.UISpacing(190),pas.wilga_extras_util.UISpacing(170),pas.wilga_extras_util.UISpacing(34)));
@@ -27900,6 +27743,319 @@ rtl.module("jednostki",["System","Web","Math","SysUtils","wilga_timing_state","w
     };
   };
 },[]);
+rtl.module("game_fog",["System","Math","SysUtils","wilga_math","wilga_window","wilga_color","wilga_draw_shapes","helpers"],function () {
+  "use strict";
+  var $mod = this;
+  rtl.recNewT(this,"TFogParams",function () {
+    this.DensityPerMpx = 0.0;
+    this.MinRadius = 0.0;
+    this.MaxRadius = 0.0;
+    this.SpeedX = 0.0;
+    this.SpeedY = 0.0;
+    this.SpeedJitter = 0.0;
+    this.AlphaMin = 0.0;
+    this.AlphaMax = 0.0;
+    this.WrapMargin = 0.0;
+    this.$new = function () {
+      var r = Object.create(this);
+      r.FillColor = pas.wilga_color.TColor.$new();
+      return r;
+    };
+    this.$eq = function (b) {
+      return (this.DensityPerMpx === b.DensityPerMpx) && (this.MinRadius === b.MinRadius) && (this.MaxRadius === b.MaxRadius) && (this.SpeedX === b.SpeedX) && (this.SpeedY === b.SpeedY) && (this.SpeedJitter === b.SpeedJitter) && (this.AlphaMin === b.AlphaMin) && (this.AlphaMax === b.AlphaMax) && (this.WrapMargin === b.WrapMargin) && this.FillColor.$eq(b.FillColor);
+    };
+    this.$assign = function (s) {
+      this.DensityPerMpx = s.DensityPerMpx;
+      this.MinRadius = s.MinRadius;
+      this.MaxRadius = s.MaxRadius;
+      this.SpeedX = s.SpeedX;
+      this.SpeedY = s.SpeedY;
+      this.SpeedJitter = s.SpeedJitter;
+      this.AlphaMin = s.AlphaMin;
+      this.AlphaMax = s.AlphaMax;
+      this.WrapMargin = s.WrapMargin;
+      this.FillColor.$assign(s.FillColor);
+      return this;
+    };
+  });
+  rtl.recNewT(this,"TFogCircle",function () {
+    this.Radius = 0.0;
+    this.Alpha = 0;
+    this.$new = function () {
+      var r = Object.create(this);
+      r.Pos = pas.wilga_math.TVector2.$new();
+      r.Speed = pas.wilga_math.TVector2.$new();
+      return r;
+    };
+    this.$eq = function (b) {
+      return this.Pos.$eq(b.Pos) && (this.Radius === b.Radius) && this.Speed.$eq(b.Speed) && (this.Alpha === b.Alpha);
+    };
+    this.$assign = function (s) {
+      this.Pos.$assign(s.Pos);
+      this.Radius = s.Radius;
+      this.Speed.$assign(s.Speed);
+      this.Alpha = s.Alpha;
+      return this;
+    };
+  });
+  rtl.createClass(this,"TFogLayer",pas.System.TObject,function () {
+    this.$init = function () {
+      pas.System.TObject.$init.call(this);
+      this.FCircles = [];
+      this.FBounds = pas.helpers.TRectD.$new();
+      this.FParams = $mod.TFogParams.$new();
+      this.FSeed = 0;
+    };
+    this.$final = function () {
+      this.FCircles = undefined;
+      this.FBounds = undefined;
+      this.FParams = undefined;
+      pas.System.TObject.$final.call(this);
+    };
+    this.Rnd = function () {
+      var Result = 0.0;
+      if (this.FSeed === 0) this.FSeed = 2463534242;
+      this.FSeed = rtl.lw(this.FSeed ^ rtl.lw(this.FSeed << 13));
+      this.FSeed = rtl.lw(this.FSeed ^ rtl.lw(this.FSeed >>> 17));
+      this.FSeed = rtl.lw(this.FSeed ^ rtl.lw(this.FSeed << 5));
+      Result = rtl.lw(this.FSeed & 0xFFFFFFFF) / 4294967295.0;
+      return Result;
+    };
+    this.RndRange = function (a, b) {
+      var Result = 0.0;
+      Result = a + ((b - a) * this.Rnd());
+      return Result;
+    };
+    this.Jitter = function (base, jitter) {
+      var Result = 0.0;
+      Result = base + this.RndRange(-jitter,+jitter);
+      return Result;
+    };
+    this.CountByMpx = function (bounds, perMpx) {
+      var Result = 0;
+      var areaMpx = 0.0;
+      var n = 0;
+      areaMpx = (bounds.width * bounds.height) / 1.0e6;
+      n = Math.round(areaMpx * perMpx);
+      if (n < 0) n = 0;
+      Result = n;
+      return Result;
+    };
+    this.Create$1 = function (bounds, params, seed) {
+      this.FBounds.$assign(bounds);
+      this.FParams.$assign(params);
+      this.FSeed = seed;
+      this.Rebuild();
+      return this;
+    };
+    this.Rebuild = function () {
+      var n = 0;
+      var cols = 0;
+      var rows = 0;
+      var ix = 0;
+      var iy = 0;
+      var idx = 0;
+      var w = 0.0;
+      var h = 0.0;
+      var cellW = 0.0;
+      var cellH = 0.0;
+      var jitterX = 0.0;
+      var jitterY = 0.0;
+      var m = 0.0;
+      var gx = pas.helpers.TRectD.$new();
+      var genArea = pas.helpers.TRectD.$new();
+      var denom = 0.0;
+      var ratio = 0.0;
+      var wantCols = 0.0;
+      var baseAlpha = 0.0;
+      var aMin = 0.0;
+      var aMax = 0.0;
+      m = this.FParams.WrapMargin;
+      gx.x = this.FBounds.x - m;
+      gx.y = this.FBounds.y - m;
+      gx.width = this.FBounds.width + (2.0 * m);
+      gx.height = this.FBounds.height + (2.0 * m);
+      n = this.CountByMpx(gx,this.FParams.DensityPerMpx);
+      this.FCircles = rtl.arraySetLength(this.FCircles,$mod.TFogCircle,n);
+      if (n === 0) return;
+      w = this.FBounds.width;
+      h = this.FBounds.height;
+      genArea.$assign(gx);
+      denom = h;
+      if (denom <= 0) denom = 1.0;
+      ratio = w / denom;
+      wantCols = Math.sqrt(n * ratio);
+      cols = pas.System.Trunc(pas.Math.Ceil(wantCols));
+      if (cols <= 0) cols = 1;
+      rows = pas.System.Trunc(pas.Math.Ceil(n / cols));
+      if (rows <= 0) rows = 1;
+      cellW = genArea.width / cols;
+      cellH = genArea.height / rows;
+      jitterX = 0.4 * cellW;
+      jitterY = 0.4 * cellH;
+      aMin = pas.helpers.Clamp01(this.FParams.AlphaMin);
+      aMax = pas.helpers.Clamp01(this.FParams.AlphaMax);
+      idx = 0;
+      for (var $l = 0, $end = rows - 1; $l <= $end; $l++) {
+        iy = $l;
+        for (var $l1 = 0, $end1 = cols - 1; $l1 <= $end1; $l1++) {
+          ix = $l1;
+          if (idx > (rtl.length(this.FCircles) - 1)) break;
+          this.FCircles[idx].Pos.x = genArea.x + ((ix + 0.5) * cellW);
+          this.FCircles[idx].Pos.y = genArea.y + ((iy + 0.5) * cellH);
+          this.FCircles[idx].Pos.x += this.RndRange(-jitterX,+jitterX);
+          this.FCircles[idx].Pos.y += this.RndRange(-jitterY,+jitterY);
+          this.FCircles[idx].Radius = this.RndRange(this.FParams.MinRadius,this.FParams.MaxRadius);
+          this.FCircles[idx].Speed.x = this.Jitter(this.FParams.SpeedX,this.FParams.SpeedJitter);
+          this.FCircles[idx].Speed.y = this.Jitter(this.FParams.SpeedY,this.FParams.SpeedJitter);
+          baseAlpha = this.RndRange(this.FParams.AlphaMin,this.FParams.AlphaMax);
+          this.FCircles[idx].Alpha = pas.wilga_color.ColorAlpha(this.FParams.FillColor,aMin + ((aMax - aMin) * pas.helpers.Clamp01(baseAlpha))).a;
+          idx += 1;
+        };
+      };
+    };
+    this.Update = function (dt) {
+      var i = 0;
+      var left = 0.0;
+      var right = 0.0;
+      var top = 0.0;
+      var bottom = 0.0;
+      var dts = 0.0;
+      if (dt > 5.0) {
+        dts = dt / 1000.0}
+       else dts = dt;
+      if (dts === 0) return;
+      left = this.FBounds.x - this.FParams.WrapMargin;
+      right = this.FBounds.x + this.FBounds.width + this.FParams.WrapMargin;
+      top = this.FBounds.y - this.FParams.WrapMargin;
+      bottom = this.FBounds.y + this.FBounds.height + this.FParams.WrapMargin;
+      for (var $l = 0, $end = rtl.length(this.FCircles) - 1; $l <= $end; $l++) {
+        i = $l;
+        var $with = this.FCircles[i];
+        $with.Pos.x = $with.Pos.x + ($with.Speed.x * dts);
+        $with.Pos.y = $with.Pos.y + ($with.Speed.y * dts);
+        if ($with.Pos.x < left) {
+          $with.Pos.x = right}
+         else if ($with.Pos.x > right) $with.Pos.x = left;
+        if ($with.Pos.y < top) {
+          $with.Pos.y = bottom}
+         else if ($with.Pos.y > bottom) $with.Pos.y = top;
+      };
+    };
+    this.Draw = function (cam) {
+      var i = 0;
+      var cx = 0.0;
+      var cy = 0.0;
+      var r = 0.0;
+      var col = pas.wilga_color.TColor.$new();
+      var sw = 0;
+      var sh = 0;
+      sw = pas.wilga_window.GetScreenWidth();
+      sh = pas.wilga_window.GetScreenHeight();
+      col.$assign(this.FParams.FillColor);
+      for (var $l = 0, $end = rtl.length(this.FCircles) - 1; $l <= $end; $l++) {
+        i = $l;
+        cx = ((this.FCircles[i].Pos.x - cam.target.x) * cam.zoom) + cam.offset.x;
+        cy = ((this.FCircles[i].Pos.y - cam.target.y) * cam.zoom) + cam.offset.y;
+        r = this.FCircles[i].Radius * cam.zoom;
+        if (((cx + r) < 0) || ((cy + r) < 0) || ((cx - r) > sw) || ((cy - r) > sh)) continue;
+        col.a = this.FCircles[i].Alpha;
+        pas.wilga_draw_shapes.DrawCircleGradient(Math.round(cx),Math.round(cy),Math.round(r),col,pas.wilga_color.TRANSPARENT);
+      };
+    };
+  });
+  rtl.createClass(this,"TFogSystem",pas.System.TObject,function () {
+    this.$init = function () {
+      pas.System.TObject.$init.call(this);
+      this.FLayers = [];
+    };
+    this.$final = function () {
+      this.FLayers = undefined;
+      pas.System.TObject.$final.call(this);
+    };
+    this.Update = function (dt) {
+      var i = 0;
+      for (var $l = 0, $end = rtl.length(this.FLayers) - 1; $l <= $end; $l++) {
+        i = $l;
+        this.FLayers[i].Update(dt);
+      };
+    };
+    this.DrawOverlay = function (cam) {
+      var i = 0;
+      for (var $l = 0, $end = rtl.length(this.FLayers) - 1; $l <= $end; $l++) {
+        i = $l;
+        this.FLayers[i].Draw(cam);
+      };
+    };
+    this.Clear = function () {
+      var i = 0;
+      for (var $l = 0, $end = rtl.length(this.FLayers) - 1; $l <= $end; $l++) {
+        i = $l;
+        rtl.free(this.FLayers,i);
+      };
+      this.FLayers = rtl.arraySetLength(this.FLayers,null,0);
+    };
+    this.RebuildCustom = function (world, layers, seeds) {
+      var i = 0;
+      var seedVal = 0;
+      this.Clear();
+      this.FLayers = rtl.arraySetLength(this.FLayers,null,rtl.length(layers));
+      for (var $l = 0, $end = rtl.length(layers) - 1; $l <= $end; $l++) {
+        i = $l;
+        if (i <= (rtl.length(seeds) - 1)) {
+          seedVal = seeds[i]}
+         else seedVal = 12345 + (i * 111);
+        this.FLayers[i] = $mod.TFogLayer.$create("Create$1",[world,layers[i],seedVal]);
+      };
+    };
+    this.Destroy = function () {
+      this.Clear();
+      pas.System.TObject.Destroy.call(this);
+    };
+  });
+  var layers$a$clone = function (a) {
+    var b = [];
+    b.length = 3;
+    for (var c = 0; c < 3; c++) b[c] = $mod.TFogParams.$clone(a[c]);
+    return b;
+  };
+  this.SetupLayeredFog = function (fog, world, wide) {
+    var layers = rtl.arraySetLength(null,$mod.TFogParams,3);
+    var minSide = 0.0;
+    function SetLayer(index, density, minRadius, maxRadius, alphaMin, alphaMax) {
+      layers[index].DensityPerMpx = density;
+      layers[index].MinRadius = minRadius;
+      layers[index].MaxRadius = maxRadius;
+      layers[index].AlphaMin = alphaMin;
+      layers[index].AlphaMax = alphaMax;
+      layers[index].FillColor.$assign(pas.wilga_color.ColorCreate(255,255,255,255));
+    };
+    minSide = Math.min(world.width,world.height);
+    layers[0].WrapMargin = 0.25 * minSide;
+    layers[1].WrapMargin = 0.20 * minSide;
+    layers[2].WrapMargin = 0.20 * minSide;
+    layers[0].SpeedX = 12;
+    layers[0].SpeedY = 6;
+    layers[0].SpeedJitter = 10;
+    layers[1].SpeedX = 18;
+    layers[1].SpeedY = 0;
+    layers[1].SpeedJitter = 12;
+    layers[2].SpeedX = 0;
+    layers[2].SpeedY = -42;
+    layers[2].SpeedJitter = 16;
+    if (wide) {
+      SetLayer(0,24,420,680,0.07,0.16);
+      SetLayer(1,26,220,360,0.09,0.20);
+      SetLayer(2,29,130,220,0.07,0.15);
+      fog.RebuildCustom(world,layers,[24680,135791,97531]);
+    } else {
+      SetLayer(0,28,180,280,0.10,0.22);
+      SetLayer(1,9,90,150,0.16,0.30);
+      SetLayer(2,17,50,90,0.12,0.24);
+      fog.RebuildCustom(world,layers,[12345,67890,13579]);
+    };
+  };
+});
 rtl.module("game_tooling_overlay",["System","SysUtils","Math","wilga_time","wilga_draw_shapes","wilga_color","wilga_math","wilga_tools","jednostki","rts_input"],function () {
   "use strict";
   var $mod = this;
@@ -28213,7 +28369,7 @@ rtl.module("game_tooling_overlay",["System","SysUtils","Math","wilga_time","wilg
     };
   };
 },[]);
-rtl.module("program",["System","wilga_extras_lighting","Math","SysUtils","JS","wilga_timing_access","wilga_async","wilga_runtime","wilga_app","wilga_input","wilga_cursor","wilga_audio","wilga_window","wilga_fps_overlay","wilga_render2d","wilga_camera2d","wilga_draw_textures","wilga_texture_resources","wilga_draw_text","wilga_draw_shapes","wilga_draw_batches","wilga_color","wilga_math","wilga_audio_sound_state","wilga_extras_assets","wilga_extras_camera","wilga_extras_fx","wilga_extras_io","wilga_sprite_batch","wilga_scene","wilga_actions","wilga_actions_state","wilga_scene_ui","wilga_gui","wilga_extras_util","wilga_font_scope","wilga_tools","wilga_texture_upload","jednostki","helpers","muzzle_effect","rts_input","game_tooling_overlay"],function () {
+rtl.module("program",["System","wilga_extras_lighting","Math","SysUtils","JS","wilga_timing_access","wilga_async","wilga_runtime","wilga_app","wilga_input","wilga_cursor","wilga_audio","wilga_window","wilga_fps_overlay","wilga_profiler","wilga_render2d","wilga_camera2d","wilga_draw_textures","wilga_texture_resources","wilga_draw_text","wilga_draw_shapes","wilga_draw_batches","wilga_color","wilga_math","wilga_audio_sound_state","wilga_extras_assets","wilga_extras_camera","wilga_extras_fx","wilga_extras_io","wilga_sprite_batch","wilga_scene","wilga_actions","wilga_actions_state","wilga_scene_ui","wilga_gui","wilga_extras_util","wilga_font_scope","wilga_tools","wilga_texture_upload","jednostki","helpers","game_fog","muzzle_effect","rts_input","game_tooling_overlay"],function () {
   "use strict";
   var $mod = this;
   this.TQuestState = {"0": "qsLocked", qsLocked: 0, "1": "qsAvailable", qsAvailable: 1, "2": "qsActive", qsActive: 2, "3": "qsCompleted", qsCompleted: 3};
@@ -28234,6 +28390,8 @@ rtl.module("program",["System","wilga_extras_lighting","Math","SysUtils","JS","w
   this.GAME_ASSET_MANIFEST_PATH = "assets/manifest.json";
   this.GAME_SCENE_TRANSITIONS = true;
   this.STARTUP_READY_FRAMES = 2;
+  this.LEVEL_COUNT = 6;
+  this.LOAD_TIMEOUT_SECONDS = 45;
   this.LEVEL_PREWARM_FRAMES = 8;
   this.INTRO_FONT_PATH = "assets/Pacifico-Regular.ttf";
   this.INTRO_LEADIN_TEXT = "LRMucha przedstawia";
@@ -28269,10 +28427,10 @@ rtl.module("program",["System","wilga_extras_lighting","Math","SysUtils","JS","w
     Style.TitleSpacing = pas.wilga_extras_util.UISpacing(Style.TitleSpacing);
     if (Style.TitleSpacing < 0) Style.TitleSpacing = 0;
   };
-  this.HudPanelStyle = function () {
+  this.HudPanelStyle = function (Padding, LineGap, TitleGap) {
     var Result = pas.wilga_scene_ui.TTextPanelStyle.$new();
     Result.$assign(pas.wilga_scene_ui.DefaultTextPanelStyle());
-    Result.Padding = 6;
+    Result.Padding = Padding;
     Result.BorderWidth = 1;
     Result.BackgroundColor.$assign(pas.wilga_color.ColorAlpha(pas.wilga_color.BLACK,0.68));
     Result.BorderColor.$assign(pas.wilga_color.ColorAlpha(pas.wilga_color.WHITE,0.18));
@@ -28280,8 +28438,8 @@ rtl.module("program",["System","wilga_extras_lighting","Math","SysUtils","JS","w
     Result.TextColor.$assign(pas.wilga_color.GRAY);
     Result.TitleFontSize = 14;
     Result.TextFontSize = 11;
-    Result.LineSpacing = 3;
-    Result.TitleSpacing = 4;
+    Result.LineSpacing = LineGap;
+    Result.TitleSpacing = TitleGap;
     Result.Align = 0;
     $mod.ScaleTextPanelStyle(Result,9,8);
     return Result;
@@ -28361,6 +28519,19 @@ rtl.module("program",["System","wilga_extras_lighting","Math","SysUtils","JS","w
     };
     if (EnemyGroup.FFormation !== desired) EnemyGroup.SetFormationSmooth(desired,0.45);
   };
+  var Groups = ["level1","level2n","level2","level3","level5","level4"];
+  this.LevelAssetGroupName = function (LevelNumber) {
+    var Result = "";
+    Result = Groups[pas.Math.EnsureRange(LevelNumber,1,6) - 1];
+    return Result;
+  };
+  this.LevelBgTextureName = function (LevelNumber) {
+    var Result = "";
+    if (LevelNumber === 2) return "bg.level12";
+    if (!(LevelNumber in rtl.createSet(null,1,6))) return "bg.level1";
+    Result = "bg." + $mod.LevelAssetGroupName(LevelNumber);
+    return Result;
+  };
   this.LoadGameAssetsManifestFromJSON = function (Json, TargetAssets) {
     var Root = null;
     var Arr = null;
@@ -28420,13 +28591,9 @@ rtl.module("program",["System","wilga_extras_lighting","Math","SysUtils","JS","w
        else if ($tmp === 4) TargetAssets.QueueMusic(Entry.key,Entry.url,Entry.looped,Entry.volume);
     };
     TargetAssets.EndGroup();
+    if ((TargetAssets.GroupTotalCount("shared") === 0) || !TargetAssets.HasKey("intro.bg")) throw pas.SysUtils.Exception.$create("Create$1",["Niekompletny manifest gry"]);
+    for (i = 1; i <= 6; i++) if ((TargetAssets.GroupTotalCount($mod.LevelAssetGroupName(i)) === 0) || !TargetAssets.HasKey($mod.LevelBgTextureName(i))) throw pas.SysUtils.Exception.$create("Create$1",["Brak mapy misji " + pas.SysUtils.IntToStr(i)]);
     TargetAssets.StartGroup("startup");
-  };
-  var Groups = ["level1","level2n","level2","level3","level5","level4"];
-  this.LevelAssetGroupName = function (LevelNumber) {
-    var Result = "";
-    Result = Groups[pas.Math.EnsureRange(LevelNumber,1,6) - 1];
-    return Result;
   };
   this.RequestLevelAssets = function (LevelNumber) {
     if (($mod.GameAssets != null) && (LevelNumber >= 1) && (LevelNumber <= 6)) {
@@ -28456,13 +28623,6 @@ rtl.module("program",["System","wilga_extras_lighting","Math","SysUtils","JS","w
     Result = (($mod.GameAssets.GroupProgress("shared") * SharedTotal) + ($mod.GameAssets.GroupProgress(GroupName) * LevelTotal)) / (SharedTotal + LevelTotal);
     return Result;
   };
-  this.LevelBgTextureName = function (LevelNumber) {
-    var Result = "";
-    if (LevelNumber === 2) return "bg.level12";
-    if (!(LevelNumber in rtl.createSet(null,1,6))) return "bg.level1";
-    Result = "bg." + $mod.LevelAssetGroupName(LevelNumber);
-    return Result;
-  };
   this.ReloadGameAssetsFromManifest = function (OnLoaded, OnLoadError, AfterReady) {
     var ReloadGeneration = 0;
     var ReloadAssets = null;
@@ -28476,7 +28636,10 @@ rtl.module("program",["System","wilga_extras_lighting","Math","SysUtils","JS","w
       }});
     ReloadAssets = pas.wilga_extras_assets.TWilgaAssetPack.$create("Create$1");
     $mod.GameAssets = ReloadAssets;
-    ReloadAssets.FOnComplete = AfterReady;
+    if (AfterReady != null) ReloadAssets.FOnComplete = function () {
+      ReloadAssets.FOnComplete = null;
+      AfterReady();
+    };
     $mod.GAssetManifestRequest.$assign(pas.wilga_extras_io.LoadTextAsync($mod.GAME_ASSET_MANIFEST_PATH,function (Text) {
       if ((ReloadGeneration !== $mod.GAssetManifestGeneration) || ($mod.GameAssets !== ReloadAssets)) return;
       try {
@@ -28547,47 +28710,21 @@ rtl.module("program",["System","wilga_extras_lighting","Math","SysUtils","JS","w
         this.FCompletionNoticeActive = false;
       };
     };
-    var BTN_W = 140;
-    var BTN_H = 30;
-    var DESC_W$1 = 520;
-    var L4_EXTRA_W$1 = 40;
     this.DrawQuestHUD = function () {
-      var sw = 0;
+      var btn = pas.helpers.TRectD.$new();
+      var panel = pas.helpers.TRectD.$new();
       var btnX = 0;
       var btnY = 0;
       var btnW = 0;
       var btnH = 0;
-      var descX = 0;
-      var descY = 0;
-      var descW = 0;
-      var descH = 0;
-      var margin = 0;
-      var minDescW = 0;
       var activeIdx = 0;
       var curIdx = 0;
       var caption = "";
-      var bodyText = "";
-      var style = pas.wilga_scene_ui.TTextPanelStyle.$new();
-      sw = pas.wilga_window.GetScreenWidth();
-      btnW = pas.wilga_extras_util.UISpacing(140);
-      btnH = pas.wilga_extras_util.UISpacing(30);
-      margin = pas.wilga_extras_util.UISpacing(12);
-      if (margin < 8) margin = 8;
-      btnX = pas.wilga_extras_util.UISpacing(25);
-      btnY = pas.wilga_window.GetScreenHeight() - btnH - pas.wilga_extras_util.UISpacing(150);
-      style.$assign(pas.wilga_scene_ui.DefaultTextPanelStyle());
-      style.Padding = 12;
-      style.BorderWidth = 1;
-      style.BackgroundColor.$assign(pas.wilga_color.ColorAlpha(pas.wilga_color.BLACK,0.70));
-      style.BorderColor.$assign(pas.wilga_color.WHITE);
-      style.TitleColor.$assign(pas.wilga_color.WHITE);
-      style.TextColor.$assign(pas.wilga_color.WHITE);
-      style.TitleFontSize = 14;
-      style.TextFontSize = 13;
-      style.LineSpacing = 4;
-      style.TitleSpacing = 6;
-      style.Align = 0;
-      $mod.ScaleTextPanelStyle(style,9,8);
+      btn.$assign(this.QuestButtonRect());
+      btnX = Math.round(btn.x);
+      btnY = Math.round(btn.y);
+      btnW = Math.round(btn.width);
+      btnH = Math.round(btn.height);
       pas.wilga_draw_shapes.DrawRectangle(btnX,btnY,btnW,btnH,pas.wilga_color.ColorAlpha(pas.wilga_color.BLACK,0.70));
       pas.wilga_draw_shapes.DrawRectangleLines(btnX,btnY,btnW,btnH,pas.wilga_color.WHITE,1);
       pas.wilga_draw_text.DrawTextCentered("Questy",btnX + rtl.trunc(btnW / 2),btnY + rtl.trunc(btnH / 2),pas.wilga_extras_util.UISize(18,10),pas.wilga_color.WHITE);
@@ -28596,44 +28733,13 @@ rtl.module("program",["System","wilga_extras_lighting","Math","SysUtils","JS","w
         caption = "Aktywny: " + this.FQuests[activeIdx].Title;
         pas.wilga_draw_text.DrawText(caption,btnX,btnY - pas.wilga_extras_util.UISpacing(22),pas.wilga_extras_util.UISize(16,9),pas.wilga_color.WHITE);
       };
-      if (this.FQuestPanelOpen) {
-        curIdx = this.CurrentQuestIndex();
-        if ((curIdx >= 0) && (curIdx < rtl.length(this.FQuests))) {
-          descX = btnX;
-          descY = btnY - pas.wilga_extras_util.UISpacing(8) - pas.wilga_extras_util.UISpacing(170);
-          if (descY < margin) descY = margin;
-          descW = pas.wilga_extras_util.UISpacing(520);
-          if ($mod.TLevel4.isPrototypeOf(this)) descW += pas.wilga_extras_util.UISpacing(40);
-          if ((descX + descW) > (sw - margin)) descW = sw - descX - margin;
-          minDescW = pas.wilga_extras_util.UISpacing(280);
-          if (minDescW < 180) minDescW = 180;
-          if (descW < minDescW) {
-            descW = sw - descX - margin;
-            if (descW > minDescW) descW = minDescW;
-          };
-          if (descW < 120) descW = 120;
-          bodyText = this.FQuests[curIdx].Description;
-          style.Padding = 12;
-          style.BorderWidth = 1;
-          style.BackgroundColor.$assign(pas.wilga_color.ColorAlpha(pas.wilga_color.BLACK,0.84));
-          style.BorderColor.$assign(pas.wilga_color.WHITE);
-          style.TitleColor.$assign(pas.wilga_color.WHITE);
-          style.TextColor.$assign(pas.wilga_color.WHITE);
-          style.TitleFontSize = 18;
-          style.TextFontSize = 14;
-          style.LineSpacing = 4;
-          style.TitleSpacing = 6;
-          style.Align = 0;
-          $mod.ScaleTextPanelStyle(style,10,9);
-          descH = Math.round(pas.wilga_scene_ui.MeasureTextPanelHeight(bodyText,descW,style));
-          if (descH < pas.wilga_extras_util.UISpacing(92)) descH = pas.wilga_extras_util.UISpacing(92);
-          pas.wilga_scene_ui.DrawTextPanel(pas.wilga_math.TRectangle.$new().Create(descX,descY,descW,descH),this.FQuests[curIdx].Title,bodyText,style);
-        };
-      };
+      if (!this.TryQuestPanelRect(panel)) return;
+      curIdx = this.CurrentQuestIndex();
+      pas.wilga_scene_ui.DrawTextPanel(pas.wilga_math.TRectangle.$new().Create(panel.x,panel.y,panel.width,panel.height),this.FQuests[curIdx].Title,this.FQuests[curIdx].Description,$mod.QuestPanelStyle());
     };
     this.QuestButtonRect = function () {
       var Result = pas.helpers.TRectD.$new();
-      Result.$assign(pas.helpers.RectD(pas.wilga_extras_util.UISpacing(25),pas.wilga_window.GetScreenHeight() - pas.wilga_extras_util.UISpacing(180),pas.wilga_extras_util.UISpacing(140),pas.wilga_extras_util.UISpacing(30)));
+      Result.$assign(pas.helpers.RectD(pas.wilga_extras_util.UISpacing(25),pas.wilga_window.GetScreenHeight() - pas.wilga_extras_util.UISpacing(30) - pas.wilga_extras_util.UISpacing(150),pas.wilga_extras_util.UISpacing(140),pas.wilga_extras_util.UISpacing(30)));
       return Result;
     };
     this.QuestButtonHitRect = function () {
@@ -28661,31 +28767,13 @@ rtl.module("program",["System","wilga_extras_lighting","Math","SysUtils","JS","w
       if ((curIdx < 0) || (curIdx >= rtl.length(this.FQuests))) return Result;
       btnRect.$assign(this.QuestButtonRect());
       sw = pas.wilga_window.GetScreenWidth();
-      style.$assign(pas.wilga_scene_ui.DefaultTextPanelStyle());
-      style.Padding = 12;
-      style.BorderWidth = 1;
-      style.BackgroundColor.$assign(pas.wilga_color.ColorAlpha(pas.wilga_color.BLACK,0.84));
-      style.BorderColor.$assign(pas.wilga_color.WHITE);
-      style.TitleColor.$assign(pas.wilga_color.YELLOW);
-      style.TextColor.$assign(pas.wilga_color.WHITE);
-      style.TitleFontSize = 18;
-      style.TextFontSize = 14;
-      style.LineSpacing = 4;
-      style.TitleSpacing = 6;
-      style.Align = 0;
-      $mod.ScaleTextPanelStyle(style,10,9);
+      style.$assign($mod.QuestPanelStyle());
       margin = pas.wilga_extras_util.UISpacing(12);
       if (margin < 8) margin = 8;
+      minDescW = Math.max(180,pas.wilga_extras_util.UISpacing(280));
       descW = pas.wilga_extras_util.UISpacing(520);
       if ($mod.TLevel4.isPrototypeOf(this)) descW += pas.wilga_extras_util.UISpacing(40);
-      if ((Math.round(btnRect.x) + descW) > (sw - margin)) descW = sw - Math.round(btnRect.x) - margin;
-      minDescW = pas.wilga_extras_util.UISpacing(280);
-      if (minDescW < 180) minDescW = 180;
-      if (descW < minDescW) {
-        descW = sw - Math.round(btnRect.x) - margin;
-        if (descW > minDescW) descW = minDescW;
-      };
-      if (descW < 120) descW = 120;
+      descW = Math.max(120,Math.min(Math.max(descW,minDescW),sw - Math.round(btnRect.x) - margin));
       bodyText = this.FQuests[curIdx].Description;
       descH = Math.round(pas.wilga_scene_ui.MeasureTextPanelHeight(bodyText,descW,style));
       if (descH < pas.wilga_extras_util.UISpacing(92)) descH = pas.wilga_extras_util.UISpacing(92);
@@ -28694,14 +28782,14 @@ rtl.module("program",["System","wilga_extras_lighting","Math","SysUtils","JS","w
       Result = true;
       return Result;
     };
+    this.Create$1 = function () {
+      pas.System.TObject.Create.call(this);
+      return this;
+    };
     this.LevelNumber = function () {
       var Result = 0;
-      if ($mod.TLevel1.isPrototypeOf(this)) return 1;
-      if ($mod.TLevelNightSabotage.isPrototypeOf(this)) return 2;
-      if ($mod.TLevel2.isPrototypeOf(this)) return 3;
-      if ($mod.TLevel3.isPrototypeOf(this)) return 4;
-      if ($mod.TLevel5.isPrototypeOf(this)) return 5;
-      if ($mod.TLevel4.isPrototypeOf(this)) return 6;
+      var i = 0;
+      for (i = 1; i <= 6; i++) if ($mod.LevelClassFor(i).isPrototypeOf(this)) return i;
       Result = 0;
       return Result;
     };
@@ -28724,7 +28812,7 @@ rtl.module("program",["System","wilga_extras_lighting","Math","SysUtils","JS","w
       return Result;
     };
     this.SetupFog = function (fog, world) {
-      fog.RebuildForBounds(world);
+      fog.Clear();
     };
     this.SetupUnits = function (units) {
       this.FUnits = units;
@@ -28905,9 +28993,15 @@ rtl.module("program",["System","wilga_extras_lighting","Math","SysUtils","JS","w
       $mod.TLevel.$init.call(this);
       this.FTex = pas.wilga_browser_types.TTexture.$new();
       this.FAITickTimer = 0.0;
+      this.FHudW = 0;
+      this.FHudH = 0;
+      this.FHudScreenW = 0;
+      this.FHudScreenH = 0;
+      this.FHudStyle = pas.wilga_scene_ui.TTextPanelStyle.$new();
     };
     this.$final = function () {
       this.FTex = undefined;
+      this.FHudStyle = undefined;
       $mod.TLevel.$final.call(this);
     };
     this.Create$1 = function () {
@@ -29052,35 +29146,19 @@ rtl.module("program",["System","wilga_extras_lighting","Math","SysUtils","JS","w
     this.DrawWorld = function (cam) {
       if (pas.wilga_texture_resources.TextureIsReady(this.FTex)) pas.wilga_draw_textures.DrawTexture(this.FTex,0,0,pas.wilga_color.WHITE);
     };
-    var TOP_W = 360;
+    var HelpText = "Przewijaj przy krawędzi ekranu. Zoom kółkiem – wokół kursora.";
     this.DrawHUD = function () {
-      var style = pas.wilga_scene_ui.TTextPanelStyle.$new();
-      var topW = 0;
-      var topH = 0;
       $mod.TLevel.DrawHUD.call(this);
       this.DrawQuestHUD();
-      style.$assign(pas.wilga_scene_ui.DefaultTextPanelStyle());
-      style.Padding = 12;
-      style.BorderWidth = 1;
-      style.BackgroundColor.$assign(pas.wilga_color.ColorAlpha(pas.wilga_color.BLACK,0.68));
-      style.BorderColor.$assign(pas.wilga_color.ColorAlpha(pas.wilga_color.WHITE,0.18));
-      style.TitleColor.$assign(pas.wilga_color.WHITE);
-      style.TextColor.$assign(pas.wilga_color.GRAY);
-      style.TitleFontSize = 14;
-      style.TextFontSize = 11;
-      style.LineSpacing = 4;
-      style.TitleSpacing = 10;
-      style.Align = 0;
-      $mod.ScaleTextPanelStyle(style,9,8);
-      if (pas.wilga_texture_resources.TextureIsReady(this.FTex)) {
-        topW = pas.wilga_extras_util.UISpacing(360);
-        topH = Math.round(pas.wilga_scene_ui.MeasureTextPanelHeight("Przewijaj przy krawędzi ekranu. Zoom kółkiem – wokół kursora.",topW,style));
-        if (topH < pas.wilga_extras_util.UISpacing(64)) topH = pas.wilga_extras_util.UISpacing(64);
-        pas.wilga_scene_ui.DrawTextPanel(pas.wilga_math.TRectangle.$new().Create(pas.wilga_extras_util.UISpacing(12),pas.wilga_extras_util.UISpacing(12),topW,topH),"Poziom 1","Przewijaj przy krawędzi ekranu. Zoom kółkiem – wokół kursora.",style);
+      if ((this.FHudW === 0) || (this.FHudScreenW !== pas.wilga_window.GetScreenWidth()) || (this.FHudScreenH !== pas.wilga_window.GetScreenHeight())) {
+        this.FHudScreenW = pas.wilga_window.GetScreenWidth();
+        this.FHudScreenH = pas.wilga_window.GetScreenHeight();
+        this.FHudStyle.$assign($mod.HudPanelStyle(12,4,10));
+        this.FHudW = pas.wilga_extras_util.UISpacing(360);
+        this.FHudH = Math.max(pas.wilga_extras_util.UISpacing(64),Math.round(pas.wilga_scene_ui.MeasureTextPanelHeight(HelpText,this.FHudW,this.FHudStyle)));
       };
-      if (this.FDefeat && !this.IsCompleted()) {
-        $mod.DrawCenteredDefeatPanel(this.FDefeatText,style);
-      };
+      if (pas.wilga_texture_resources.TextureIsReady(this.FTex)) pas.wilga_scene_ui.DrawTextPanel(pas.wilga_math.TRectangle.$new().Create(pas.wilga_extras_util.UISpacing(12),pas.wilga_extras_util.UISpacing(12),this.FHudW,this.FHudH),"Poziom 1",HelpText,this.FHudStyle);
+      if (this.FDefeat && !this.IsCompleted()) $mod.DrawCenteredDefeatPanel(this.FDefeatText,this.FHudStyle);
     };
     this.IsLoaded = function () {
       var Result = false;
@@ -29094,7 +29172,7 @@ rtl.module("program",["System","wilga_extras_lighting","Math","SysUtils","JS","w
       return Result;
     };
     this.SetupFog = function (fog, world) {
-      $mod.SetupLayeredFog(fog,world,false);
+      pas.game_fog.SetupLayeredFog(fog,world,false);
     };
     this.SetupUnits = function (units) {
       $mod.TLevel.SetupUnits.call(this,units);
@@ -29429,7 +29507,7 @@ rtl.module("program",["System","wilga_extras_lighting","Math","SysUtils","JS","w
       var topH = 0;
       $mod.TLevel.DrawHUD.call(this);
       this.DrawQuestHUD();
-      style.$assign($mod.HudPanelStyle());
+      style.$assign($mod.HudPanelStyle(6,3,4));
       topW = pas.wilga_extras_util.UISpacing(300);
       topH = Math.round(pas.wilga_scene_ui.MeasureTextPanelHeight("przejęcie wzgórza.",topW,style));
       if (topH < pas.wilga_extras_util.UISpacing(64)) topH = pas.wilga_extras_util.UISpacing(64);
@@ -30081,19 +30159,7 @@ rtl.module("program",["System","wilga_extras_lighting","Math","SysUtils","JS","w
       topBody = "Obrona okopów pod naciskiem  sił wroga.";
       panelW = pas.wilga_extras_util.UISpacing(300);
       if ($mod.GLevel3HudPanelW !== panelW) {
-        $mod.GLevel3HudStyle.$assign(pas.wilga_scene_ui.DefaultTextPanelStyle());
-        $mod.GLevel3HudStyle.Padding = 6;
-        $mod.GLevel3HudStyle.BorderWidth = 1;
-        $mod.GLevel3HudStyle.BackgroundColor.$assign(pas.wilga_color.ColorAlpha(pas.wilga_color.BLACK,0.68));
-        $mod.GLevel3HudStyle.BorderColor.$assign(pas.wilga_color.ColorAlpha(pas.wilga_color.WHITE,0.18));
-        $mod.GLevel3HudStyle.TitleColor.$assign(pas.wilga_color.WHITE);
-        $mod.GLevel3HudStyle.TextColor.$assign(pas.wilga_color.GRAY);
-        $mod.GLevel3HudStyle.TitleFontSize = 14;
-        $mod.GLevel3HudStyle.TextFontSize = 11;
-        $mod.GLevel3HudStyle.LineSpacing = 3;
-        $mod.GLevel3HudStyle.TitleSpacing = 4;
-        $mod.GLevel3HudStyle.Align = 0;
-        $mod.ScaleTextPanelStyle($mod.GLevel3HudStyle,9,8);
+        $mod.GLevel3HudStyle.$assign($mod.HudPanelStyle(6,3,4));
         $mod.GLevel3HudPanelW = panelW;
         $mod.GLevel3TopH = Math.round(pas.wilga_scene_ui.MeasureTextPanelHeight(topBody,panelW,$mod.GLevel3HudStyle));
         if ($mod.GLevel3TopH < pas.wilga_extras_util.UISpacing(64)) $mod.GLevel3TopH = pas.wilga_extras_util.UISpacing(64);
@@ -30569,7 +30635,7 @@ rtl.module("program",["System","wilga_extras_lighting","Math","SysUtils","JS","w
       return Result;
     };
     this.SetupFog = function (fog, world) {
-      $mod.SetupLayeredFog(fog,world,true);
+      pas.game_fog.SetupLayeredFog(fog,world,true);
     };
     this.SetupUnits = function (units) {
       var i = 0;
@@ -30948,7 +31014,7 @@ rtl.module("program",["System","wilga_extras_lighting","Math","SysUtils","JS","w
       } else this.FCutHoldTimer = Math.max(0,this.FCutHoldTimer - (dt * 2));
     };
     this.Create$1 = function () {
-      pas.System.TObject.Create.call(this);
+      $mod.TLevel.Create$1.call(this);
       this.FTex.loaded = false;
       this.FSelectedQuestIndex = -1;
       this.audioStarted = false;
@@ -31020,8 +31086,6 @@ rtl.module("program",["System","wilga_extras_lighting","Math","SysUtils","JS","w
       this.FMoonLight1 = -1;
       this.FMoonLight2 = -1;
       pas.wilga_audio.MusicStreamStop(0.5);
-      pas.wilga_extras_lighting.W_ClearLights();
-      pas.wilga_extras_lighting.W_SetLightingEnabled(false);
       this.FTex.canvas = null;
       this.FTex.loaded = false;
       this.FPatrols = rtl.arraySetLength(this.FPatrols,$mod.TNSPatrol,0);
@@ -31128,7 +31192,7 @@ rtl.module("program",["System","wilga_extras_lighting","Math","SysUtils","JS","w
       $mod.TLevel.DrawHUD.call(this);
       sw = pas.wilga_window.GetScreenWidth();
       sh = pas.wilga_window.GetScreenHeight();
-      style.$assign($mod.HudPanelStyle());
+      style.$assign($mod.HudPanelStyle(6,3,4));
       if (this.FDetection > 0.01) {
         barW = pas.wilga_extras_util.UISpacing(260);
         if (barW < 140) barW = 140;
@@ -31191,6 +31255,7 @@ rtl.module("program",["System","wilga_extras_lighting","Math","SysUtils","JS","w
       pas.System.TObject.$init.call(this);
       this.FNeedStartLevel = false;
       this.FNeedStartPause = false;
+      this.FLoadSeconds = 0.0;
       this.FInitialLoad = false;
       this.FWarmFrames = 0;
       this.FLevel = null;
@@ -31198,7 +31263,7 @@ rtl.module("program",["System","wilga_extras_lighting","Math","SysUtils","JS","w
       this.FLevelEndMigawkaTimer = 0.0;
       this.FPendingSwitchToLevel = 0;
       this.FGameCompleted = false;
-      this.FCam = pas.wilga_math.TCamera2D.$new();
+      this.FCam = pas.wilga_camera2d.TInterpolatedCamera2D.$new();
       this.FFog = null;
       this.FPanBaseSpeed = 0.0;
       this.FEdgeInner = 0;
@@ -31219,37 +31284,45 @@ rtl.module("program",["System","wilga_extras_lighting","Math","SysUtils","JS","w
       this.FUnits = undefined;
       pas.System.TObject.$final.call(this);
     };
+    this.ClearLevel = function () {
+      if (this.FLevel === null) return;
+      this.FLevel.UnloadResources();
+      this.FUnits.Clear();
+      this.FFog.Clear();
+      pas.muzzle_effect.ClearAllEffects();
+      pas.SysUtils.FreeAndNil({p: this, get: function () {
+          return this.p.FLevel;
+        }, set: function (v) {
+          this.p.FLevel = v;
+        }});
+    };
+    this.FailedLevel = function () {
+      var Result = 0;
+      var target = 0;
+      var groupName = "";
+      Result = 0;
+      if (!($mod.GameAssets != null)) return Result;
+      if (this.FLevelEndMigawkaActive) {
+        target = this.FPendingSwitchToLevel}
+       else if (this.FNeedStartLevel && this.FInitialLoad) {
+        target = $mod.GSelectedStartLevel}
+       else return Result;
+      if ((target < 1) || (target > 6)) return Result;
+      groupName = $mod.LevelAssetGroupName(target);
+      if (($mod.GameAssets.GroupFailedCount("shared") > 0) || ($mod.GameAssets.GroupFailedCount(groupName) > 0) || ((this.FLoadSeconds >= 45) && !$mod.LevelAssetsReady(target))) Result = target;
+      return Result;
+    };
     this.SwitchToLevel = function (idx) {
       var levelClass = null;
-      var $tmp = idx;
-      if ($tmp === 1) {
-        levelClass = $mod.TLevel1}
-       else if ($tmp === 2) {
-        levelClass = $mod.TLevelNightSabotage}
-       else if ($tmp === 3) {
-        levelClass = $mod.TLevel2}
-       else if ($tmp === 4) {
-        levelClass = $mod.TLevel3}
-       else if ($tmp === 5) {
-        levelClass = $mod.TLevel5}
-       else if ($tmp === 6) {
-        levelClass = $mod.TLevel4}
-       else {
-        return;
-      };
-      if (this.FLevel !== null) {
-        if (idx >= 4) pas.wilga_audio.MusicStreamStop(0.0);
-        this.FLevel.UnloadResources();
-        this.FUnits.Clear();
-        this.FFog.Clear();
-        pas.muzzle_effect.ClearAllEffects();
-        pas.SysUtils.FreeAndNil({p: this, get: function () {
-            return this.p.FLevel;
-          }, set: function (v) {
-            this.p.FLevel = v;
-          }});
-      };
-      this.FLevel = levelClass.$create("Create");
+      levelClass = $mod.LevelClassFor(idx);
+      if (levelClass === null) return;
+      if ((this.FLevel !== null) && (idx >= 4)) pas.wilga_audio.MusicStreamStop(0.0);
+      this.ClearLevel();
+      $mod.GSelectedStartLevel = idx;
+      this.FLoadSeconds = 0;
+      this.FInitialLoad = !$mod.LevelAssetsReady(idx);
+      this.FWarmFrames = 0;
+      this.FLevel = levelClass.$create("Create$1");
       this.FNeedStartLevel = true;
       this.FScenePaused = true;
       this.FPauseOverlayShown = false;
@@ -31257,7 +31330,7 @@ rtl.module("program",["System","wilga_extras_lighting","Math","SysUtils","JS","w
     };
     this.RestartCurrentLevel = function () {
       var idx = 0;
-      if (this.FLevel === null) return;
+      if ((this.FLevel === null) || this.FLevelEndMigawkaActive || this.FGameCompleted) return;
       idx = this.FLevel.LevelNumber();
       $mod.RequestLevelAssets(idx);
       this.SwitchToLevel(idx);
@@ -31297,7 +31370,7 @@ rtl.module("program",["System","wilga_extras_lighting","Math","SysUtils","JS","w
       if (my < this.FEdgeInner) {
         sy = (this.FEdgeInner - my) / this.FEdgeInner}
        else if (my > bottomStart) sy = (my - bottomStart) / this.FEdgeInner;
-      zoomSafe = Math.max(this.FCam.zoom,0.0001);
+      zoomSafe = Math.max(this.FCam.Current.zoom,0.0001);
       speed = (this.FPanBaseSpeed * dt) / zoomSafe;
       if (mx < this.FEdgeInner) {
         moveX = -sx * speed}
@@ -31310,8 +31383,8 @@ rtl.module("program",["System","wilga_extras_lighting","Math","SysUtils","JS","w
         moveY = +sy * speed}
        else moveY = 0;
       if ((moveX !== 0) || (moveY !== 0)) {
-        this.FCam.target.x += moveX;
-        this.FCam.target.y += moveY;
+        this.FCam.Current.target.x += moveX;
+        this.FCam.Current.target.y += moveY;
       };
     };
     this.MouseOverLevelUI = function (mx, my) {
@@ -31340,17 +31413,17 @@ rtl.module("program",["System","wilga_extras_lighting","Math","SysUtils","JS","w
       mouseScreen.y = pas.wilga_input.GetMouseY();
       sw = pas.wilga_window.GetScreenWidth();
       sh = pas.wilga_window.GetScreenHeight();
-      this.FCam.offset.x = sw * 0.5;
-      this.FCam.offset.y = sh * 0.5;
-      beforeWorld.$assign(pas.wilga_camera2d.ScreenToWorld(mouseScreen,this.FCam));
+      this.FCam.Current.offset.x = sw * 0.5;
+      this.FCam.Current.offset.y = sh * 0.5;
+      beforeWorld.$assign(pas.wilga_camera2d.ScreenToWorld(mouseScreen,this.FCam.Current));
       zoomScale = Math.pow(1.1,Math.abs(wheel));
       if (wheel > 0) {
-        this.FCam.zoom = this.FCam.zoom * zoomScale}
-       else this.FCam.zoom = this.FCam.zoom / zoomScale;
-      this.FCam.zoom = pas.wilga_math.Clamp(this.FCam.zoom,this.FMinZoom,this.FMaxZoom);
-      afterWorld.$assign(pas.wilga_camera2d.ScreenToWorld(mouseScreen,this.FCam));
+        this.FCam.Current.zoom = this.FCam.Current.zoom * zoomScale}
+       else this.FCam.Current.zoom = this.FCam.Current.zoom / zoomScale;
+      this.FCam.Current.zoom = pas.wilga_math.Clamp(this.FCam.Current.zoom,this.FMinZoom,this.FMaxZoom);
+      afterWorld.$assign(pas.wilga_camera2d.ScreenToWorld(mouseScreen,this.FCam.Current));
       delta.$assign(pas.wilga_math.VecSub(beforeWorld,afterWorld));
-      this.FCam.target.$assign(pas.wilga_math.VecAdd(this.FCam.target,delta));
+      this.FCam.Current.target.$assign(pas.wilga_math.VecAdd(this.FCam.Current.target,delta));
     };
     this.ClampCameraToCurrentWorld = function () {
       var sw = 0;
@@ -31360,9 +31433,9 @@ rtl.module("program",["System","wilga_extras_lighting","Math","SysUtils","JS","w
       sw = pas.wilga_window.GetScreenWidth();
       sh = pas.wilga_window.GetScreenHeight();
       ms.$assign(this.FLevel.WorldSize());
-      this.FCam.offset.x = sw * 0.5;
-      this.FCam.offset.y = sh * 0.5;
-      pas.wilga_extras_camera.ClampCameraToRect(this.FCam,sw,sh,ms.x,ms.y);
+      this.FCam.Current.offset.x = sw * 0.5;
+      this.FCam.Current.offset.y = sh * 0.5;
+      pas.wilga_extras_camera.ClampCameraToRect(this.FCam.Current,sw,sh,ms.x,ms.y);
     };
     this.EnsureCameraCenteredOnce = function () {
       var ms = pas.wilga_math.TVector2.$new();
@@ -31376,11 +31449,11 @@ rtl.module("program",["System","wilga_extras_lighting","Math","SysUtils","JS","w
         ms.$assign(this.FLevel.WorldSize());
         if ((ms.x > 0) && (ms.y > 0)) {
           if ($mod.TLevel1.isPrototypeOf(this.FLevel)) {
-            this.FCam.target.$assign(pas.wilga_math.Vec(0,0));
-            this.FCam.zoom = pas.wilga_math.Clamp(0.5,this.FMinZoom,this.FMaxZoom);
+            this.FCam.Current.target.$assign(pas.wilga_math.Vec(0,0));
+            this.FCam.Current.zoom = pas.wilga_math.Clamp(0.5,this.FMinZoom,this.FMaxZoom);
           } else {
-            this.FCam.target.x = ms.x * 0.5;
-            this.FCam.target.y = ms.y * 0.5;
+            this.FCam.Current.target.x = ms.x * 0.5;
+            this.FCam.Current.target.y = ms.y * 0.5;
           };
           world.x = 0;
           world.y = 0;
@@ -31407,11 +31480,13 @@ rtl.module("program",["System","wilga_extras_lighting","Math","SysUtils","JS","w
               };
             };
             if (n > 0) {
-              this.FCam.target.x = camTargetSum.x / n;
-              this.FCam.target.y = camTargetSum.y / n;
-              this.FCam.zoom = 0.4;
+              this.FCam.Current.target.x = camTargetSum.x / n;
+              this.FCam.Current.target.y = camTargetSum.y / n;
+              this.FCam.Current.zoom = 0.4;
             };
           };
+          this.ClampCameraToCurrentWorld();
+          this.FCam.Snap();
           this.FCenteredOnce = true;
         };
       };
@@ -31424,27 +31499,26 @@ rtl.module("program",["System","wilga_extras_lighting","Math","SysUtils","JS","w
       pas.jednostki.ConfigureUnitAssets($mod.GameAssets.TextureHandle("units.atlas"),$mod.GameAssets.TextureHandle("fx.craters"),$mod.GameAssets.SoundHandle("sfx.artillery"),$mod.GameAssets.SoundHandle("sfx.grenade"));
       this.FLevel.Start();
       this.EnsureCameraCenteredOnce();
-      this.ClampCameraToCurrentWorld();
       this.FNeedStartPause = true;
     };
     this.UpdatePausedView = function (dt) {
+      this.FUnits.BeginUpdate(dt);
+      this.FCam.BeginUpdate(dt);
       this.HandleZoomAtMouse();
       this.EnsureCameraCenteredOnce();
       if ((this.FLevel !== null) && this.FLevel.IsLoaded()) this.HandleEdgePan(dt);
       this.ClampCameraToCurrentWorld();
-      pas.helpers.UpdateAudioListenerFromCamera(this.FCam,dt);
+      pas.helpers.UpdateAudioListenerFromCamera(this.FCam.Current,dt);
     };
     this.Create$1 = function () {
+      var firstLevel = null;
       this.FLevelEndMigawkaActive = false;
       this.FLevelEndMigawkaTimer = 0.0;
       this.FPendingSwitchToLevel = -1;
       this.FGameCompleted = false;
       $mod.GReturnToIntroOnFullscreenExit = false;
-      this.FCam.target.$assign(pas.wilga_math.VecZero());
-      this.FCam.offset.$assign(pas.wilga_math.VecZero());
-      this.FCam.rotation = 0.0;
-      this.FCam.zoom = 1.0;
-      this.FFog = pas.helpers.TFogSystem.$create("Create$1");
+      this.FCam.Init(pas.wilga_camera2d.DefaultCamera());
+      this.FFog = pas.game_fog.TFogSystem.$create("Create");
       this.FScenePaused = true;
       this.FPanBaseSpeed = 700.0;
       this.FEdgeInner = 120;
@@ -31458,20 +31532,9 @@ rtl.module("program",["System","wilga_extras_lighting","Math","SysUtils","JS","w
       this.FNeedStartPause = false;
       this.FUnits = pas.jednostki.TUnitsSystem.$create("Create$1");
       pas.game_tooling_overlay.RegisterGameToolingUnits(this.FUnits);
-      var $tmp = $mod.GSelectedStartLevel;
-      if ($tmp === 2) {
-        this.FLevel = $mod.TLevelNightSabotage.$create("Create$1")}
-       else if ($tmp === 3) {
-        this.FLevel = $mod.TLevel2.$create("Create$1")}
-       else if ($tmp === 4) {
-        this.FLevel = $mod.TLevel3.$create("Create$1")}
-       else if ($tmp === 5) {
-        this.FLevel = $mod.TLevel5.$create("Create$1")}
-       else if ($tmp === 6) {
-        this.FLevel = $mod.TLevel4.$create("Create$1")}
-       else {
-        this.FLevel = $mod.TLevel1.$create("Create$1");
-      };
+      firstLevel = $mod.LevelClassFor($mod.GSelectedStartLevel);
+      if (firstLevel === null) firstLevel = $mod.TLevel1;
+      this.FLevel = firstLevel.$create("Create$1");
       this.FPauseToggleLocked = true;
       this.FPauseToggleCooldown = 0.25;
       this.FPauseWasDown = true;
@@ -31479,6 +31542,27 @@ rtl.module("program",["System","wilga_extras_lighting","Math","SysUtils","JS","w
       this.FWarmFrames = 0;
       this.FNeedStartLevel = true;
       return this;
+    };
+    this.Destroy = function () {
+      var i = 0;
+      this.ClearLevel();
+      pas.SysUtils.FreeAndNil({p: this, get: function () {
+          return this.p.FUnits;
+        }, set: function (v) {
+          this.p.FUnits = v;
+        }});
+      pas.SysUtils.FreeAndNil({p: this, get: function () {
+          return this.p.FFog;
+        }, set: function (v) {
+          this.p.FFog = v;
+        }});
+      pas.jednostki.ConfigureUnitAssets(0,0,-1,-1);
+      pas.helpers.SetShotSoundHandle(-1);
+      if ($mod.GameAssets != null) {
+        for (i = 1; i <= 6; i++) $mod.GameAssets.UnloadGroup($mod.LevelAssetGroupName(i),"");
+        $mod.GameAssets.UnloadGroup("shared","");
+      };
+      pas.System.TObject.Destroy.call(this);
     };
     this.ScenePause = function () {
       this.FScenePaused = true;
@@ -31494,16 +31578,38 @@ rtl.module("program",["System","wilga_extras_lighting","Math","SysUtils","JS","w
       if (this.FLevel != null) this.FLevel.StartMusicIfNeeded();
     };
     this.Update = function (dt) {
+      var $Self = this;
+      var failed = 0;
       var Input = pas.rts_input.TRTSInputFrame.$new();
       var questConsumed = false;
       var levelConsumed = false;
       var pauseDown = false;
       var pauseWasDown = false;
       var pausePressed = false;
+      function HandleDefeat() {
+        var Result = false;
+        Result = ($Self.FLevel != null) && $Self.FLevel.IsDefeated();
+        if (Result && pas.wilga_actions.ActionPressed($mod.GActions,pas.wilga_actions_types.TAction.ActReload)) $Self.RestartCurrentLevel();
+        return Result;
+      };
       var $ir = rtl.createIntfRefs();
       try {
         if ($mod.GameAssets != null) $mod.GameAssets.Update();
         if (pas.wilga_scene.SceneTransitionActive()) pas.wilga_texture_upload.WilgaFlushTextureUploads();
+        if (this.FLevelEndMigawkaActive || (this.FInitialLoad && this.FNeedStartLevel)) this.FLoadSeconds = this.FLoadSeconds + dt;
+        failed = this.FailedLevel();
+        if (failed !== 0) {
+          if (!pas.wilga_scene.SceneTransitionActive()) {
+            if (pas.wilga_input.IsKeyPressed(pas.wilga_input.KEY_ESCAPE)) {
+              pas.wilga_scene.SceneTransitionReplaceLoading$1($ir.ref(1,rtl.queryIntfT($mod.TIntroScene.$create("Create"),pas.wilga_scene_types.IScene)),true,null)}
+             else if (pas.wilga_input.IsKeyPressed(pas.wilga_input.KEY_R)) {
+              this.FLoadSeconds = 0;
+              if ($mod.GameAssets.GroupFailed("shared") || !$mod.GameAssets.GroupFinished("shared")) $mod.GameAssets.RetryGroup("shared");
+              if ($mod.GameAssets.GroupFailed($mod.LevelAssetGroupName(failed)) || !$mod.GameAssets.GroupFinished($mod.LevelAssetGroupName(failed))) $mod.GameAssets.RetryGroup($mod.LevelAssetGroupName(failed));
+            };
+          };
+          return;
+        };
         if (!this.FLevelEndMigawkaActive) {
           if (this.FNeedStartLevel && this.FInitialLoad) {
             if ($mod.LevelAssetsReady($mod.GSelectedStartLevel) && (this.FWarmFrames >= 8)) this.PreparePendingLevel();
@@ -31512,7 +31618,7 @@ rtl.module("program",["System","wilga_extras_lighting","Math","SysUtils","JS","w
             this.FNeedStartPause = false;
             this.FScenePaused = true;
             if (!this.FPauseOverlayShown) {
-              pas.wilga_scene.SceneTransitionPushPause($ir.ref(1,rtl.queryIntfT($mod.TPauseOverlayScene.$create("Create"),pas.wilga_scene_types.IScene)),true,null);
+              pas.wilga_scene.SceneTransitionPushPause($ir.ref(2,rtl.queryIntfT($mod.TPauseOverlayScene.$create("Create"),pas.wilga_scene_types.IScene)),true,null);
               this.FPauseOverlayShown = true;
             };
           };
@@ -31521,20 +31627,11 @@ rtl.module("program",["System","wilga_extras_lighting","Math","SysUtils","JS","w
           this.FLevelEndMigawkaTimer = this.FLevelEndMigawkaTimer - dt;
           if (this.FLevelEndMigawkaTimer <= 0) {
             if ((this.FPendingSwitchToLevel >= 1) && (this.FPendingSwitchToLevel <= 6) && !$mod.LevelAssetsReady(this.FPendingSwitchToLevel)) return;
-            if (this.FPendingSwitchToLevel === 7) {
+            if (this.FPendingSwitchToLevel !== this.FLevel.LevelNumber()) $mod.GameAssets.UnloadGroup($mod.LevelAssetGroupName(this.FLevel.LevelNumber()),"");
+            if (this.FPendingSwitchToLevel === (6 + 1)) {
               this.FLevelEndMigawkaActive = false;
               this.FPendingSwitchToLevel = -1;
-              if (this.FLevel != null) {
-                this.FLevel.UnloadResources();
-                this.FUnits.Clear();
-                this.FFog.Clear();
-                pas.muzzle_effect.ClearAllEffects();
-                pas.SysUtils.FreeAndNil({p: this, get: function () {
-                    return this.p.FLevel;
-                  }, set: function (v) {
-                    this.p.FLevel = v;
-                  }});
-              };
+              this.ClearLevel();
               pas.wilga_audio.MusicStreamStop(0.0);
               this.FScenePaused = true;
               this.FPauseOverlayShown = false;
@@ -31551,9 +31648,9 @@ rtl.module("program",["System","wilga_extras_lighting","Math","SysUtils","JS","w
         if (this.FGameCompleted) {
           if ($mod.GReturnToIntroOnFullscreenExit) {
             $mod.GReturnToIntroOnFullscreenExit = false;
-            pas.wilga_scene.SceneTransitionReplaceLoading$1($ir.ref(2,rtl.queryIntfT($mod.TIntroScene.$create("Create"),pas.wilga_scene_types.IScene)),true,null);
-          } else if (pas.wilga_actions.ActionPressed($mod.GActions,pas.wilga_actions_types.TAction.ActMenu)) {
             pas.wilga_scene.SceneTransitionReplaceLoading$1($ir.ref(3,rtl.queryIntfT($mod.TIntroScene.$create("Create"),pas.wilga_scene_types.IScene)),true,null);
+          } else if (pas.wilga_actions.ActionPressed($mod.GActions,pas.wilga_actions_types.TAction.ActMenu)) {
+            pas.wilga_scene.SceneTransitionReplaceLoading$1($ir.ref(4,rtl.queryIntfT($mod.TIntroScene.$create("Create"),pas.wilga_scene_types.IScene)),true,null);
           };
           return;
         };
@@ -31566,21 +31663,15 @@ rtl.module("program",["System","wilga_extras_lighting","Math","SysUtils","JS","w
         pauseWasDown = this.FPauseWasDown;
         pausePressed = pas.wilga_actions.ActionPressed($mod.GActions,pas.wilga_actions_types.TAction.ActPause) || (pauseDown && !pauseWasDown);
         if (pausePressed && !this.FPauseOverlayShown) {
-          pas.wilga_scene.SceneTransitionPushPause($ir.ref(4,rtl.queryIntfT($mod.TPauseOverlayScene.$create("Create"),pas.wilga_scene_types.IScene)),true,null);
+          pas.wilga_scene.SceneTransitionPushPause($ir.ref(5,rtl.queryIntfT($mod.TPauseOverlayScene.$create("Create"),pas.wilga_scene_types.IScene)),true,null);
           this.FPauseOverlayShown = true;
           this.FPauseToggleLocked = true;
           this.FPauseToggleCooldown = 0.25;
         };
         this.FPauseWasDown = pauseDown;
-        Input.$assign($mod.BuildGameplayInputFrame(this.FCam,this.FLevel));
+        Input.$assign($mod.BuildGameplayInputFrame(this.FCam.FDisplayed,this.FLevel));
         if (!pauseDown) this.FPauseToggleLocked = false;
-        if ((this.FLevel != null) && this.FLevel.IsDefeated()) {
-          if (pas.wilga_actions.ActionPressed($mod.GActions,pas.wilga_actions_types.TAction.ActReload)) {
-            this.RestartCurrentLevel();
-            return;
-          };
-          return;
-        };
+        if (HandleDefeat()) return;
         questConsumed = false;
         levelConsumed = false;
         if (this.FLevel != null) {
@@ -31590,15 +31681,9 @@ rtl.module("program",["System","wilga_extras_lighting","Math","SysUtils","JS","w
         this.FUnits.HandleInput(dt,Input,questConsumed || levelConsumed);
         if (this.FScenePaused) return;
         if (this.FLevel != null) this.FLevel.Update(dt);
-        if ((this.FLevel != null) && this.FLevel.IsDefeated()) {
-          if (pas.wilga_actions.ActionPressed($mod.GActions,pas.wilga_actions_types.TAction.ActReload)) {
-            this.RestartCurrentLevel();
-            return;
-          };
-          return;
-        };
+        if (HandleDefeat()) return;
         this.FFog.Update(dt);
-        this.FUnits.Update(this.FCam,dt);
+        this.FUnits.Update(this.FCam.Current,dt);
         pas.muzzle_effect.UpdateAllEffects(dt);
         if ((this.FLevel != null) && this.FLevel.ReadyForNextLevel()) {
           this.StartLevelEndMigawka(this.FLevel.LevelNumber() + 1);
@@ -31612,7 +31697,6 @@ rtl.module("program",["System","wilga_extras_lighting","Math","SysUtils","JS","w
       var $Self = this;
       var sw = 0;
       var sh = 0;
-      var fpsConfig = pas.wilga_core_types.TDrawFPSConfig.$new();
       var warmTex = pas.wilga_browser_types.TTexture.$new();
       var slide = pas.wilga_browser_types.TTexture.$new();
       sw = pas.wilga_window.GetScreenWidth();
@@ -31625,6 +31709,10 @@ rtl.module("program",["System","wilga_extras_lighting","Math","SysUtils","JS","w
         };
       };
       pas.wilga_render2d.ClearBackground(pas.wilga_color.BLACK);
+      if (this.FailedLevel() !== 0) {
+        pas.wilga_scene_ui.DrawSceneOverlay("Błąd wczytywania misji " + pas.SysUtils.IntToStr(this.FailedLevel()),"R - spróbuj ponownie     Esc - menu",520);
+        return;
+      };
       if (this.FGameCompleted) {
         pas.wilga_scene_ui.DrawSceneOverlay("Gra ukończona","Dziękujemy za grę." + pas.System.LineEnding + "Naciśnij Esc, aby wrócić do menu.",520);
         return;
@@ -31643,50 +31731,45 @@ rtl.module("program",["System","wilga_extras_lighting","Math","SysUtils","JS","w
       };
       if (this.FLevel !== null) {
         if (this.FLevel.IsLoaded()) {
-          pas.wilga_camera2d.WithMode2D(this.FCam,function () {
-            $Self.FLevel.DrawWorld($Self.FCam);
-            $Self.FUnits.DrawGround($Self.FCam);
-            pas.wilga_sprite_batch.UsingSpriteBatch$2($Self.FCam,64,function () {
-              $Self.FUnits.DrawWorld($Self.FCam);
+          pas.wilga_camera2d.WithMode2D$1(this.FCam,function () {
+            $Self.FLevel.DrawWorld($Self.FCam.FDisplayed);
+            $Self.FUnits.DrawGround($Self.FCam.FDisplayed);
+            pas.wilga_sprite_batch.UsingSpriteBatch$2($Self.FCam.FDisplayed,64,function () {
+              $Self.FUnits.DrawWorld($Self.FCam.FDisplayed);
               pas.game_tooling_overlay.DrawGameToolingFocusedUnitHighlight($Self.FUnits);
             });
           });
-          pas.muzzle_effect.DrawAllEffects(this.FCam,sw,sh);
+          pas.muzzle_effect.DrawAllEffects(this.FCam.FDisplayed,sw,sh);
           if ($mod.TLevelNightSabotage.isPrototypeOf(this.FLevel)) {
-            this.FLevel.SyncLightsToScreen(this.FCam);
+            this.FLevel.SyncLightsToScreen(this.FCam.FDisplayed);
             pas.wilga_extras_lighting.W_ApplyLighting(140);
           };
           if (this.FLevel.UsesFog()) {
-            this.FFog.DrawOverlay(this.FCam);
+            this.FFog.DrawOverlay(this.FCam.FDisplayed);
           };
         } else {
-          if (($mod.GameAssets != null) && ($mod.GameAssets.GroupFailed("shared") || $mod.GameAssets.GroupFailed($mod.LevelAssetGroupName($mod.GSelectedStartLevel)))) {
-            pas.wilga_scene_ui.DrawSceneOverlay("Błąd","Nie udało się wczytać zasobów poziomu.",520)}
-           else if (!pas.wilga_scene.SceneTransitionActive()) {
+          if (!pas.wilga_scene.SceneTransitionActive()) {
             if (($mod.GameAssets != null) && !$mod.LevelAssetsReady($mod.GSelectedStartLevel)) {
               pas.wilga_scene_ui.DrawSceneOverlay("Ładowanie","Wczytywanie zasobów: " + pas.SysUtils.IntToStr(Math.round($mod.LevelAssetProgress($mod.GSelectedStartLevel) * 100)) + "%",520)}
              else pas.wilga_scene_ui.DrawSceneOverlay("Ładowanie","Trwa przygotowanie poziomu.",520);
           };
         };
         this.FLevel.DrawHUD();
-        this.FUnits.DrawHUD(this.FCam);
-        $mod.DrawMousePositionBadge(this.FCam);
-        if (!this.FScenePaused) {
-          fpsConfig.$assign(pas.wilga_fps_overlay.DrawFPSConfig(pas.wilga_extras_util.UISpacing(10),pas.wilga_extras_util.UISpacing(200)));
-          fpsConfig.DrawFrame = true;
-          pas.wilga_fps_overlay.DrawFPS(fpsConfig);
-        };
+        this.FUnits.DrawHUD(this.FCam.FDisplayed);
       } else {
         pas.wilga_scene_ui.DrawSceneOverlay("Brak poziomu","Poziom nie jest jeszcze gotowy do uruchomienia.",520);
       };
       if (($mod.GameAssets != null) && !$mod.GameAssets.AllSucceeded() && !this.FScenePaused) $mod.GameAssets.DrawStatus(80,260);
     };
     this.StartLevelEndMigawka = function (nextLevel) {
+      if (this.FLevelEndMigawkaActive || (this.FLevel === null)) return;
+      this.FLoadSeconds = 0;
       this.FPendingSwitchToLevel = nextLevel;
       this.FLevelEndMigawkaActive = true;
-      if (nextLevel === 7) {
+      if (nextLevel === (6 + 1)) {
         this.FLevelEndMigawkaTimer = 12.0}
        else this.FLevelEndMigawkaTimer = 8.0;
+      if (nextLevel !== this.FLevel.LevelNumber()) $mod.GameAssets.UnloadGroup($mod.LevelAssetGroupName(this.FLevel.LevelNumber()),"migawka" + pas.SysUtils.IntToStr(this.FLevel.LevelNumber()));
       $mod.RequestLevelAssets(nextLevel);
     };
   });
@@ -31709,6 +31792,7 @@ rtl.module("program",["System","wilga_extras_lighting","Math","SysUtils","JS","w
   rtl.createClass(this,"TLoadingScene",this.TSceneBase,function () {
     this.$init = function () {
       $mod.TSceneBase.$init.call(this);
+      this.FLoadSeconds = 0.0;
       this.FManifestLoaded = false;
       this.FManifestFailed = false;
       this.FPrewarmFrames = 0;
@@ -31716,6 +31800,7 @@ rtl.module("program",["System","wilga_extras_lighting","Math","SysUtils","JS","w
     };
     this.Enter = function () {
       var $Self = this;
+      this.FLoadSeconds = 0;
       this.FManifestLoaded = false;
       this.FManifestFailed = false;
       this.FPrewarmFrames = 0;
@@ -31731,7 +31816,13 @@ rtl.module("program",["System","wilga_extras_lighting","Math","SysUtils","JS","w
       try {
         if ($mod.GameAssets != null) $mod.GameAssets.Update();
         pas.wilga_texture_upload.WilgaFlushTextureUploads();
-        if (this.FManifestFailed) return;
+        this.FLoadSeconds = this.FLoadSeconds + dt;
+        if (this.FLoadSeconds >= 45) this.FManifestFailed = true;
+        if (this.FManifestLoaded && ($mod.GameAssets != null) && (($mod.GameAssets.GroupFailedCount("startup") > 0) || ($mod.GameAssets.GroupTotalCount("startup") === 0))) this.FManifestFailed = true;
+        if (this.FManifestFailed) {
+          if (pas.wilga_input.IsKeyPressed(pas.wilga_input.KEY_R)) this.Enter();
+          return;
+        };
         if (this.FManifestLoaded && ($mod.GameAssets != null) && $mod.GameAssets.GroupFinished("startup") && !$mod.GameAssets.GroupFailed("startup")) {
           this.FPrewarmFrames += 1;
           if (this.FPrewarmFrames >= 2) {
@@ -31752,7 +31843,9 @@ rtl.module("program",["System","wilga_extras_lighting","Math","SysUtils","JS","w
       sw = pas.wilga_window.GetScreenWidth();
       sh = pas.wilga_window.GetScreenHeight();
       pas.wilga_draw_shapes.DrawRectangle(0,0,sw,sh,pas.wilga_color.BLACK);
-      if ($mod.GameAssets != null) $mod.GameAssets.DrawStatus(pas.wilga_extras_util.UISpacing(80),pas.wilga_extras_util.UISpacing(260));
+      if (this.FManifestFailed) {
+        pas.wilga_scene_ui.DrawSceneOverlay("Błąd wczytywania gry","R - spróbuj ponownie",520)}
+       else if ($mod.GameAssets != null) $mod.GameAssets.DrawStatus(pas.wilga_extras_util.UISpacing(80),pas.wilga_extras_util.UISpacing(260));
     };
     rtl.addIntf(this,pas.wilga_scene_types.IScene);
     rtl.addIntf(this,pas.System.IUnknown);
@@ -32026,7 +32119,7 @@ rtl.module("program",["System","wilga_extras_lighting","Math","SysUtils","JS","w
       menuW = Math.min(pas.wilga_extras_util.UISpacing(620),Math.max(pas.wilga_extras_util.UISpacing(280),sw * 0.82));
       rowH = pas.wilga_extras_util.UISpacing(62);
       gap = pas.wilga_extras_util.UISpacing(14);
-      totalH = (6.0 * rowH) + (5.0 * gap);
+      totalH = (6 * rowH) + ((6 - 1) * gap);
       startY = (sh - totalH) * 0.52;
       if (startY < pas.wilga_extras_util.UISpacing(150)) startY = pas.wilga_extras_util.UISpacing(150);
       Result.$assign(pas.helpers.RectD((sw - menuW) * 0.5,startY + ((index - 1) * (rowH + gap)),menuW,rowH));
@@ -32035,9 +32128,7 @@ rtl.module("program",["System","wilga_extras_lighting","Math","SysUtils","JS","w
     this.StartSelectedLevel = function () {
       var $ir = rtl.createIntfRefs();
       try {
-        if (this.FSelectedIndex < 1) {
-          this.FSelectedIndex = 1}
-         else if (this.FSelectedIndex > 6) this.FSelectedIndex = 5;
+        this.FSelectedIndex = pas.Math.EnsureRange(this.FSelectedIndex,1,6);
         $mod.GSelectedStartLevel = this.FSelectedIndex;
         $mod.RequestLevelAssets($mod.GSelectedStartLevel);
         $mod.GLevelLoadTransitionActive = true;
@@ -32052,6 +32143,8 @@ rtl.module("program",["System","wilga_extras_lighting","Math","SysUtils","JS","w
       this.FConfirmWasDown = pas.wilga_input.IsKeyDown(pas.wilga_input.KEY_SPACE) || pas.wilga_input.IsKeyDown(pas.wilga_input.KEY_ENTER);
       this.FCancelWasDown = pas.wilga_input.IsKeyDown(pas.wilga_input.KEY_ESCAPE) || pas.wilga_input.IsKeyDown(pas.wilga_input.KEY_BACKSPACE);
     };
+    var DigitKeys = ["Digit1","Digit2","Digit3","Digit4","Digit5","Digit6"];
+    var PadKeys = ["Numpad1","Numpad2","Numpad3","Numpad4","Numpad5","Numpad6"];
     this.Update = function (dt) {
       var i = 0;
       var mx = 0;
@@ -32066,28 +32159,8 @@ rtl.module("program",["System","wilga_extras_lighting","Math","SysUtils","JS","w
       try {
         if ($mod.GameAssets != null) $mod.GameAssets.Update();
         if (pas.wilga_scene.SceneTransitionActive()) pas.wilga_texture_upload.WilgaFlushTextureUploads();
-        if (pas.wilga_input.IsKeyPressed("Digit1") || pas.wilga_input.IsKeyPressed("Numpad1")) {
-          this.FSelectedIndex = 1;
-          this.StartSelectedLevel();
-          return;
-        };
-        if (pas.wilga_input.IsKeyPressed("Digit2") || pas.wilga_input.IsKeyPressed("Numpad2")) {
-          this.FSelectedIndex = 2;
-          this.StartSelectedLevel();
-          return;
-        };
-        if (pas.wilga_input.IsKeyPressed("Digit3") || pas.wilga_input.IsKeyPressed("Numpad3")) {
-          this.FSelectedIndex = 3;
-          this.StartSelectedLevel();
-          return;
-        };
-        if (pas.wilga_input.IsKeyPressed("Digit4") || pas.wilga_input.IsKeyPressed("Numpad4")) {
-          this.FSelectedIndex = 4;
-          this.StartSelectedLevel();
-          return;
-        };
-        if (pas.wilga_input.IsKeyPressed("Digit5") || pas.wilga_input.IsKeyPressed("Numpad5")) {
-          this.FSelectedIndex = 5;
+        for (i = 1; i <= 6; i++) if (pas.wilga_input.IsKeyPressed(DigitKeys[i - 1]) || pas.wilga_input.IsKeyPressed(PadKeys[i - 1])) {
+          this.FSelectedIndex = i;
           this.StartSelectedLevel();
           return;
         };
@@ -32209,7 +32282,7 @@ rtl.module("program",["System","wilga_extras_lighting","Math","SysUtils","JS","w
           $mod.Game.FPauseToggleCooldown -= dt;
           if ($mod.Game.FPauseToggleCooldown < 0.0) $mod.Game.FPauseToggleCooldown = 0.0;
         };
-        Input.$assign($mod.BuildGameplayInputFrame($mod.Game.FCam,$mod.Game.FLevel));
+        Input.$assign($mod.BuildGameplayInputFrame($mod.Game.FCam.FDisplayed,$mod.Game.FLevel));
         pauseDown = pas.wilga_input.IsKeyDown(pas.wilga_input.KEY_SPACE);
         pauseWasDown = $mod.Game.FPauseWasDown;
         if ($mod.Game.FPauseToggleLocked) {
@@ -32270,7 +32343,7 @@ rtl.module("program",["System","wilga_extras_lighting","Math","SysUtils","JS","w
     this.Update = function (dt) {
       var Input = pas.rts_input.TRTSInputFrame.$new();
       if ($mod.Game != null) {
-        Input.$assign(pas.rts_input.CaptureRTSInputFrame($mod.GActions,$mod.Game.FCam))}
+        Input.$assign(pas.rts_input.CaptureRTSInputFrame($mod.GActions,$mod.Game.FCam.FDisplayed))}
        else Input.$assign(pas.rts_input.CaptureRTSInputFrame($mod.GActions,pas.wilga_math.TCamera2D.$new()));
       if (Input.ConfirmPressed || Input.CancelPressed || Input.PausePressed) {
         pas.wilga_scene.SceneTransitionPopPause(true,null);
@@ -32305,6 +32378,43 @@ rtl.module("program",["System","wilga_extras_lighting","Math","SysUtils","JS","w
       Result.MouseOverExternalUI = false;
       Result.MousePressOverExternalUI = false;
     };
+    return Result;
+  };
+  this.LevelClassFor = function (Index) {
+    var Result = null;
+    var $tmp = Index;
+    if ($tmp === 1) {
+      Result = $mod.TLevel1}
+     else if ($tmp === 2) {
+      Result = $mod.TLevelNightSabotage}
+     else if ($tmp === 3) {
+      Result = $mod.TLevel2}
+     else if ($tmp === 4) {
+      Result = $mod.TLevel3}
+     else if ($tmp === 5) {
+      Result = $mod.TLevel5}
+     else if ($tmp === 6) {
+      Result = $mod.TLevel4}
+     else {
+      Result = null;
+    };
+    return Result;
+  };
+  this.QuestPanelStyle = function () {
+    var Result = pas.wilga_scene_ui.TTextPanelStyle.$new();
+    Result.$assign(pas.wilga_scene_ui.DefaultTextPanelStyle());
+    Result.Padding = 12;
+    Result.BorderWidth = 1;
+    Result.BackgroundColor.$assign(pas.wilga_color.ColorAlpha(pas.wilga_color.BLACK,0.84));
+    Result.BorderColor.$assign(pas.wilga_color.WHITE);
+    Result.TitleColor.$assign(pas.wilga_color.WHITE);
+    Result.TextColor.$assign(pas.wilga_color.WHITE);
+    Result.TitleFontSize = 18;
+    Result.TextFontSize = 14;
+    Result.LineSpacing = 4;
+    Result.TitleSpacing = 6;
+    Result.Align = 0;
+    $mod.ScaleTextPanelStyle(Result,10,9);
     return Result;
   };
   var DEF_PANEL_W = 560;
@@ -32348,51 +32458,6 @@ rtl.module("program",["System","wilga_extras_lighting","Math","SysUtils","JS","w
     Result = a;
     return Result;
   };
-  var layers$a$clone = function (a) {
-    var b = [];
-    b.length = 3;
-    for (var c = 0; c < 3; c++) b[c] = pas.helpers.TFogParams.$clone(a[c]);
-    return b;
-  };
-  this.SetupLayeredFog = function (fog, world, wide) {
-    var layers = rtl.arraySetLength(null,pas.helpers.TFogParams,3);
-    var minSide = 0.0;
-    function SetLayer(index, density, minRadius, maxRadius, alphaMin, alphaMax, blur) {
-      layers[index].DensityPerMpx = density;
-      layers[index].MinRadius = minRadius;
-      layers[index].MaxRadius = maxRadius;
-      layers[index].AlphaMin = alphaMin;
-      layers[index].AlphaMax = alphaMax;
-      layers[index].Blur = blur;
-      layers[index].Parallax = 0;
-      layers[index].FillColor.$assign(pas.wilga_color.ColorCreate(255,255,255,255));
-      layers[index].ShadowColor.$assign(pas.wilga_color.ColorCreate(255,255,255,230));
-    };
-    minSide = Math.min(world.width,world.height);
-    layers[0].WrapMargin = 0.25 * minSide;
-    layers[1].WrapMargin = 0.20 * minSide;
-    layers[2].WrapMargin = 0.20 * minSide;
-    layers[0].SpeedX = 12;
-    layers[0].SpeedY = 6;
-    layers[0].SpeedJitter = 10;
-    layers[1].SpeedX = 18;
-    layers[1].SpeedY = 0;
-    layers[1].SpeedJitter = 12;
-    layers[2].SpeedX = 0;
-    layers[2].SpeedY = -42;
-    layers[2].SpeedJitter = 16;
-    if (wide) {
-      SetLayer(0,24,420,680,0.07,0.16,40);
-      SetLayer(1,26,220,360,0.09,0.20,32);
-      SetLayer(2,29,130,220,0.07,0.15,22);
-      fog.RebuildCustom(world,layers,[24680,135791,97531]);
-    } else {
-      SetLayer(0,28,180,280,0.10,0.22,32);
-      SetLayer(1,9,90,150,0.16,0.30,26);
-      SetLayer(2,17,50,90,0.12,0.24,18);
-      fog.RebuildCustom(world,layers,[12345,67890,13579]);
-    };
-  };
   this.L4_SUPPLY_SIZE = 80.0;
   this.L4_SUPPLY1_POS = pas.wilga_math.TVector2.$clone({x: 4100.0, y: 3500.0});
   this.L4_SUPPLY2_POS = pas.wilga_math.TVector2.$clone({x: 320.0, y: 3500.0});
@@ -32410,28 +32475,6 @@ rtl.module("program",["System","wilga_extras_lighting","Math","SysUtils","JS","w
     var Result = false;
     Result = !(((a.x + a.width) < b.x) || ((b.x + b.width) < a.x) || ((a.y + a.height) < b.y) || ((b.y + b.height) < a.y));
     return Result;
-  };
-  var BADGE_PAD = 6;
-  this.DrawMousePositionBadge = function (cam) {
-    var fontSize = 0;
-    var pad = 0;
-    var boxW = 0;
-    var boxH = 0;
-    var boxX = 0;
-    var boxY = 0;
-    var text = "";
-    var world = pas.wilga_math.TVector2.$new();
-    world.$assign(pas.wilga_camera2d.ScreenToWorld(pas.wilga_math.Vec(pas.wilga_input.GetMouseX(),pas.wilga_input.GetMouseY()),cam));
-    text = "x: " + pas.SysUtils.IntToStr(Math.round(world.x)) + "  y: " + pas.SysUtils.IntToStr(Math.round(world.y));
-    fontSize = pas.wilga_extras_util.UISize(14,9);
-    pad = pas.wilga_extras_util.UISpacing(6);
-    boxW = Math.round(pas.wilga_draw_text.MeasureTextWidth(text,fontSize)) + (pad * 2);
-    boxH = fontSize + (pad * 2);
-    boxX = pas.wilga_window.GetScreenWidth() - boxW - pas.wilga_extras_util.UISpacing(8);
-    boxY = pas.wilga_extras_util.UISpacing(8);
-    pas.wilga_draw_shapes.DrawRectangle(boxX,boxY,boxW,boxH,pas.wilga_color.ColorAlpha(pas.wilga_color.BLACK,0.65));
-    pas.wilga_draw_shapes.DrawRectangleLines(boxX,boxY,boxW,boxH,pas.wilga_color.ColorAlpha(pas.wilga_color.WHITE,0.60),1);
-    pas.wilga_draw_text.DrawText(text,boxX + pad,boxY + pad,fontSize,pas.wilga_color.YELLOW);
   };
   this.WarmUpRenderer = function () {
     var rt = pas.wilga_browser_types.TRenderTexture2D.$new();
@@ -32462,24 +32505,6 @@ rtl.module("program",["System","wilga_extras_lighting","Math","SysUtils","JS","w
     pas.wilga_texture_resources.ReleaseRenderTexture(rt);
   };
   this.Game = null;
-  this.RestoreCurrentLevelAfterAssetReload = function () {
-    if (($mod.Game != null) && ($mod.Game.FLevel != null)) {
-      $mod.Game.RestartCurrentLevel()}
-     else if (($mod.GSelectedStartLevel >= 1) && ($mod.GSelectedStartLevel <= 6)) $mod.RequestLevelAssets($mod.GSelectedStartLevel);
-  };
-  this.RegisterWilgaHotReload = function () {
-    pas.wilga_tools.SetWilgaHotReloadActions(function () {
-      $mod.ReloadGameAssetsFromManifest(null,null,function () {
-        $mod.RestoreCurrentLevelAfterAssetReload();
-      });
-    },function () {
-      if ($mod.Game != null) $mod.Game.RestartCurrentLevel();
-    },function () {
-      $mod.ReloadGameAssetsFromManifest(null,null,function () {
-        if ($mod.Game != null) $mod.Game.RestartCurrentLevel();
-      });
-    });
-  };
   this.SceneTransitionMessage = function (Title, Text, Duration) {
     var $ir = rtl.createIntfRefs();
     try {
@@ -32493,27 +32518,30 @@ rtl.module("program",["System","wilga_extras_lighting","Math","SysUtils","JS","w
     try {
       if ($mod.GBootstrapDone) return;
       $mod.GBootstrapDone = true;
+      pas.wilga_window.SetPauseWhenHidden(true);
       $mod.GActions = pas.wilga_actions_state.TActionsContext.$create("Create$1");
       pas.wilga_actions.BindDefaultActions($mod.GActions);
-      $mod.RegisterWilgaHotReload();
       pas.wilga_tools.RunWilgaRenderSelfTests();
       pas.wilga_scene.SceneTransitionPush$1($ir.ref(1,rtl.queryIntfT($mod.TStartGateScene.$create("Create"),pas.wilga_scene_types.IScene)),false,null);
     } finally {
       $ir.free();
     };
   };
+  this.ShowFrameProfile = false;
   this.Update = function (dt) {
+    if (pas.wilga_input.IsKeyPressed(pas.wilga_input.KEY_F8)) $mod.ShowFrameProfile = !$mod.ShowFrameProfile;
+    if (pas.wilga_input.IsKeyPressed(pas.wilga_input.KEY_F9)) pas.wilga_profiler.ResetFrameProfile();
     if (!$mod.GBootstrapDone) $mod.BootstrapApp();
     if ($mod.GLevelLoadTransitionActive) {
       if (pas.wilga_scene.SceneTransitionActive()) {
         if ($mod.GameAssets != null) pas.wilga_scene.SceneTransitionSetProgress($mod.LevelAssetProgress($mod.GSelectedStartLevel));
       } else $mod.GLevelLoadTransitionActive = false;
     };
-    pas.wilga_tools.UpdateWilgaHotReload();
     pas.wilga_scene.SceneUpdate(dt);
   };
   this.Draw = function (dt) {
     pas.wilga_scene.SceneDraw(dt);
+    if ($mod.ShowFrameProfile) pas.wilga_fps_overlay.DrawFrameProfiler(10,10);
   };
   this.AppConfig = pas.wilga_app_config.TWilgaAppConfig.$new();
   $mod.$main = function () {
