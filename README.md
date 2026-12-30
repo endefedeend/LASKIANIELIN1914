@@ -4,7 +4,7 @@
 
 Strategia czasu rzeczywistego osadzona w realiach walk Legionów Polskich w 1914 roku. 
 
-Gra pisana na polu tej bitwy. 
+Gra pisana na polu tej bitwy ;) . 
 
 **Sześć łatwych misji** · Zagożdżonka · Telefony · Trupień · Okopy · Bagnety · Odwrót
 ### Jak zacząć
