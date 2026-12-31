@@ -28,10 +28,53 @@ Gra pisana na polu tej bitwy ;) .
 
 Grę napisałem w języku **Object Pascal**, korzystając z własnej biblioteki 2D **WILGA**( być może w przyszłóści się podzielę i nią ). Kompilator **pas2js** tłumaczy kod na JavaScript, dzięki czemu możesz zagrać w przeglądarce bez instalowania gry.
 
-**Autor gry, biblioteki WILGA i muzyki** — endefedeend
 
-Kod i tekstury gry powstały z pomocą AI.
 
+Kod gry i  Wilgi : AI + endefedeend.
+tekstury/grafika: AI.
+Muzyka: endefedeend.
+## 🎮 Umieść grę na swojej stronie!
+
+Prowadzisz portal historyczny, stronę szkoły, muzeum, stowarzyszenia, własnego bloga lub po prostu chcesz podzielić się grą z innymi? Zapraszam do bezpłatnego osadzania gry **Laski i Anielin 1914** na swojej stronie internetowej.
+
+Każdy może udostępnić grę, niezależnie od tematyki i wielkości swojej strony. Nie musisz reprezentować żadnej instytucji ani uzyskiwać dodatkowej zgody.
+
+Pozwól swoim odwiedzającym poznać historię Legionów Polskich poprzez interaktywną grę strategiczną.
+
+- 🆓 Całkowicie bezpłatna rozgrywka.
+- 🌐 Gra działa bezpośrednio w przeglądarce.
+- 📦 Bez konieczności instalowania dodatkowego oprogramowania.
+- 🔄 Automatyczny dostęp do aktualnej wersji gry.
+- 🖥️ Obsługa trybu pełnoekranowego.
+
+### Jak osadzić grę?
+
+Wystarczy skopiować poniższy kod HTML i wkleić go na swojej stronie internetowej.
+
+```html
+<iframe
+  src="https://endefedeend.github.io/LASKIANIELIN1914/"
+  title="Laski i Anielin 1914 – gra strategiczna"
+  style="width: 100%; aspect-ratio: 1/1; border: 0;"
+  allow="fullscreen; autoplay"
+  allowfullscreen
+  loading="lazy">
+</iframe>
+```
+
+Gra jest utrzymywana na GitHub Pages, dzięki czemu nie musisz przechowywać jej plików na własnym serwerze ani samodzielnie aktualizować kolejnych wersji.
+
+### Podziel się grą!
+
+Nie masz własnej strony internetowej? Możesz po prostu przesłać link znajomym, udostępnić go w mediach społecznościowych, na forum lub w grupach dyskusyjnych.
+
+🔗 https://endefedeend.github.io/LASKIANIELIN1914/
+
+Każde udostępnienie jest mile widziane. Będzie mi również bardzo miło, jeśli zostawisz gwiazdkę ⭐ przy tym repozytorium.
+
+**Wspólnie popularyzujmy historię Polski poprzez gry!** 🇵🇱
+
+---
 ### Licencje
 
 Kod gry, bibliotekę WILGA, tekstury i muzykę udostępniam na licencji **MIT**. Biblioteka uruchomieniowa pas2js i krój pisma Pacifico mają własne licencje. Rozwiń wybraną sekcję, aby przeczytać pełny tekst licencji.
