@@ -4,7 +4,7 @@
 
 Strategia czasu rzeczywistego osadzona w realiach walk Legionów Polskich w 1914 roku. 
 
-Gra pisana na polu tej bitwy ;) . 
+Gra pisana na polu tej bitwy, bo tutaj mieszkam  ;) . 
 
 **Sześć łatwych misji** · Zagożdżonka · Telefony · Trupień · Okopy · Bagnety · Odwrót
 ### Jak zacząć
@@ -31,8 +31,11 @@ Grę napisałem w języku **Object Pascal**, korzystając z własnej biblioteki 
 
 
 Kod gry i  Wilgi : AI + endefedeend.
+
 tekstury/grafika: AI.
+
 Muzyka: endefedeend.
+
 ## 🎮 Umieść grę na swojej stronie!
 
 Prowadzisz portal historyczny, stronę szkoły, muzeum, stowarzyszenia, własnego bloga lub po prostu chcesz podzielić się grą z innymi? Zapraszam do bezpłatnego osadzania gry **Laski i Anielin 1914** na swojej stronie internetowej.
