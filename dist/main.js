@@ -31756,6 +31756,7 @@ rtl.module("program",["System","wilga_extras_lighting","Math","SysUtils","JS","w
         };
         this.FLevel.DrawHUD();
         this.FUnits.DrawHUD(this.FCam.FDisplayed);
+        $mod.DrawMousePositionBadge(this.FCam.FDisplayed);
       } else {
         pas.wilga_scene_ui.DrawSceneOverlay("Brak poziomu","Poziom nie jest jeszcze gotowy do uruchomienia.",520);
       };
@@ -32475,6 +32476,28 @@ rtl.module("program",["System","wilga_extras_lighting","Math","SysUtils","JS","w
     var Result = false;
     Result = !(((a.x + a.width) < b.x) || ((b.x + b.width) < a.x) || ((a.y + a.height) < b.y) || ((b.y + b.height) < a.y));
     return Result;
+  };
+  var BADGE_PAD = 6;
+  this.DrawMousePositionBadge = function (cam) {
+    var fontSize = 0;
+    var pad = 0;
+    var boxW = 0;
+    var boxH = 0;
+    var boxX = 0;
+    var boxY = 0;
+    var text = "";
+    var world = pas.wilga_math.TVector2.$new();
+    world.$assign(pas.wilga_camera2d.ScreenToWorld(pas.wilga_math.Vec(pas.wilga_input.GetMouseX(),pas.wilga_input.GetMouseY()),cam));
+    text = "x: " + pas.SysUtils.IntToStr(Math.round(world.x)) + "  y: " + pas.SysUtils.IntToStr(Math.round(world.y));
+    fontSize = pas.wilga_extras_util.UISize(14,9);
+    pad = pas.wilga_extras_util.UISpacing(6);
+    boxW = Math.round(pas.wilga_draw_text.MeasureTextWidth(text,fontSize)) + (pad * 2);
+    boxH = fontSize + (pad * 2);
+    boxX = pas.wilga_window.GetScreenWidth() - boxW - pas.wilga_extras_util.UISpacing(8);
+    boxY = pas.wilga_extras_util.UISpacing(8);
+    pas.wilga_draw_shapes.DrawRectangle(boxX,boxY,boxW,boxH,pas.wilga_color.ColorAlpha(pas.wilga_color.BLACK,0.65));
+    pas.wilga_draw_shapes.DrawRectangleLines(boxX,boxY,boxW,boxH,pas.wilga_color.ColorAlpha(pas.wilga_color.WHITE,0.60),1);
+    pas.wilga_draw_text.DrawText(text,boxX + pad,boxY + pad,fontSize,pas.wilga_color.YELLOW);
   };
   this.WarmUpRenderer = function () {
     var rt = pas.wilga_browser_types.TRenderTexture2D.$new();
