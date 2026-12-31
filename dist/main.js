@@ -2430,6 +2430,7 @@ rtl.module("wilga_app_config",["System"],function () {
     this.Height = 0;
     this.Title = "";
     this.UseHiDPI = false;
+    this.MaxDPR = 0.0;
     this.CanvasAlpha = false;
     this.ImageSmoothing = false;
     this.CloseOnEscape = false;
@@ -2440,13 +2441,14 @@ rtl.module("wilga_app_config",["System"],function () {
     this.MaxCatchUpSteps = 0;
     this.SkipFrameOnError = false;
     this.$eq = function (b) {
-      return (this.Width === b.Width) && (this.Height === b.Height) && (this.Title === b.Title) && (this.UseHiDPI === b.UseHiDPI) && (this.CanvasAlpha === b.CanvasAlpha) && (this.ImageSmoothing === b.ImageSmoothing) && (this.CloseOnEscape === b.CloseOnEscape) && (this.DebugInput === b.DebugInput) && (this.WindowAutoScale === b.WindowAutoScale) && (this.TargetFPS === b.TargetFPS) && (this.SimulationHz === b.SimulationHz) && (this.MaxCatchUpSteps === b.MaxCatchUpSteps) && (this.SkipFrameOnError === b.SkipFrameOnError);
+      return (this.Width === b.Width) && (this.Height === b.Height) && (this.Title === b.Title) && (this.UseHiDPI === b.UseHiDPI) && (this.MaxDPR === b.MaxDPR) && (this.CanvasAlpha === b.CanvasAlpha) && (this.ImageSmoothing === b.ImageSmoothing) && (this.CloseOnEscape === b.CloseOnEscape) && (this.DebugInput === b.DebugInput) && (this.WindowAutoScale === b.WindowAutoScale) && (this.TargetFPS === b.TargetFPS) && (this.SimulationHz === b.SimulationHz) && (this.MaxCatchUpSteps === b.MaxCatchUpSteps) && (this.SkipFrameOnError === b.SkipFrameOnError);
     };
     this.$assign = function (s) {
       this.Width = s.Width;
       this.Height = s.Height;
       this.Title = s.Title;
       this.UseHiDPI = s.UseHiDPI;
+      this.MaxDPR = s.MaxDPR;
       this.CanvasAlpha = s.CanvasAlpha;
       this.ImageSmoothing = s.ImageSmoothing;
       this.CloseOnEscape = s.CloseOnEscape;
@@ -2475,6 +2477,7 @@ rtl.module("wilga_app_config",["System"],function () {
   this.WilgaAppConfigNormalized = function (Config) {
     var Result = $mod.TWilgaAppConfig.$new();
     Result.$assign(Config);
+    if (!(Result.MaxDPR >= 1)) Result.MaxDPR = 0;
     if (Result.Width <= 0) Result.Width = 800;
     if (Result.Height <= 0) Result.Height = 450;
     if (pas.SysUtils.Trim(Result.Title) === "") Result.Title = "Wilga game";
@@ -2766,6 +2769,8 @@ rtl.module("wilga_render_state",["System","JS","Web","wilga_core_types","wilga_c
       this.gMaxTextureSize = 0;
       this.gTextureModeDepth = 0;
       this.gUseHiDPI = false;
+      this.gMaxDPR = 0.0;
+      this.gDisplayDPR = 0.0;
       this.gCanvasAlpha = false;
       this.gImageSmoothingWanted = false;
       this.gWindowBaseW = 0;
@@ -2846,6 +2851,7 @@ rtl.module("wilga_render_state",["System","JS","Web","wilga_core_types","wilga_c
       this.gAlphaStack = rtl.arraySetLength(this.gAlphaStack,0.0,0);
       this.gAlphaStackDepth = 0;
       this.gDPR = 1.0;
+      this.gDisplayDPR = 0;
       this.gTextureModeDepth = 0;
       this.gMaxTextureSize = 0;
       this.gWindowBaseW = 0;
@@ -4116,6 +4122,11 @@ rtl.module("wilga_webgl_primitives",["System","JS"],function () {
                 obj.reserve((obj.vertCount + 6) * 8);
                 var verts = obj.verts;
                 var vc = obj.vertCount;
+                if ((sw < info.w || sh < info.h) && obj.atlasLinear(info)) {
+                  var ix = obj.atlasInset(sx, sw, info.w, dw, 0, rot);
+                  var iy = obj.atlasInset(sy, sh, info.h, dh, 1, rot);
+                  sx += ix; sy += iy; sw -= 2 * ix; sh -= 2 * iy;
+                }
                 var u0 = sx * (1 / info.w), v0 = sy * (1 / info.h);
                 var u1 = (sx + sw) * (1 / info.w), v1 = (sy + sh) * (1 / info.h);
                 if (flipX) { var tu = u0; u0 = u1; u1 = tu; }
@@ -4545,6 +4556,33 @@ rtl.module("wilga_webgl_primitives",["System","JS"],function () {
               };
   };
 });
+rtl.module("wilga_atlas_sampling",["System","Web"],function () {
+  "use strict";
+  var $mod = this;
+  this.W_AtlasInset = function (Offset, Span, Extent, Pixels) {
+    var Result = 0.0;
+    Result = 0;
+    if ((Span < 1) || (Span >= Extent) || (Pixels <= (Span + 0.00001)) || (Offset !== pas.System.Trunc(Offset)) || (Span !== pas.System.Trunc(Span))) return Result;
+    if (Span === 1) {
+      Result = 0.4999}
+     else Result = 0.5;
+    return Result;
+  };
+  this.W_CanvasAtlas = function (Ctx, sx, sy, sw, sh, dw, dh, rotation, width, height) {
+    var ax = 0.0;
+    var ay = 0.0;
+    var m = Ctx.getTransform();
+    ax = Math.sqrt(m.a*m.a + m.b*m.b);
+    ay = Math.sqrt(m.c*m.c + m.d*m.d);
+    if (rotation !== 0) ax = ay = Infinity;
+    ax = $mod.W_AtlasInset(sx.get(),sw.get(),width,dw * ax);
+    ay = $mod.W_AtlasInset(sy.get(),sh.get(),height,dh * ay);
+    sx.set(sx.get() + ax);
+    sy.set(sy.get() + ay);
+    sw.set(sw.get() - (ax * 2));
+    sh.set(sh.get() - (ay * 2));
+  };
+});
 rtl.module("wilga_webgl",["System","JS","Web"],function () {
   "use strict";
   var $mod = this;
@@ -4559,6 +4597,7 @@ rtl.module("wilga_webgl",["System","JS","Web"],function () {
     var bridgeShaderSources = null;
     var bridgeBuildProgram = null;
     var bridgeInitPipeline = null;
+    var atlasInset = null;
     var bridgeInstallState = null;
     var bridgeInstallPrimitives = null;
     var logInfo = null;
@@ -4576,6 +4615,7 @@ rtl.module("wilga_webgl",["System","JS","Web"],function () {
     bridgeShaderSources = pas.wilga_webgl_bootstrap.W_WebGLShaderSources;
     bridgeBuildProgram = pas.wilga_webgl_bootstrap.W_WebGLBuildProgram;
     bridgeInitPipeline = pas.wilga_webgl_bootstrap.W_WebGLInitPipeline;
+    atlasInset = pas.wilga_atlas_sampling.W_AtlasInset;
     bridgeInstallState = pas.wilga_webgl_bootstrap.W_WebGLInstallState;
     bridgeInstallPrimitives = pas.wilga_webgl_primitives.W_WebGLInstallPrimitives;
     Result = null;
@@ -4651,6 +4691,17 @@ rtl.module("wilga_webgl",["System","JS","Web"],function () {
               var obj = tobj;
               var gl = obj.gl;
     
+              // Same inset for ordinary and instanced quads. Do not shift the
+              // destination: only the sampled region moves inward.
+              obj.atlasLinear = function (info) {
+                return info.filter === 2 || (!info.filter && obj.smoothing);
+              };
+              obj.atlasInset = function (start, size, extent, dest, axis, rot) {
+                if (size >= extent) return 0;
+                var cam = obj.camState;
+                var ax = cam.a[axis] / obj.fx, ay = cam.b[axis] / obj.fy;
+                return atlasInset(start, size, extent, rot ? Infinity : Math.abs(dest) * Math.sqrt(ax*ax + ay*ay));
+              };
               // Merge only adjacent, contiguous commands; painter order is preserved.
               obj.appendRun = function (run) {
                 run.mask = obj.pathClip || null;
@@ -4879,6 +4930,11 @@ rtl.module("wilga_webgl",["System","JS","Web"],function () {
                   var w = sw * Math.abs(+state.WSpriteBatchScaleX[di]), h = sh * Math.abs(+state.WSpriteBatchScaleY[di]);
                   if (!(w > 0) || !(h > 0)) continue;
                   var sx = Math.abs(+state.WSpriteBatchSrcX[di]), sy = Math.abs(+state.WSpriteBatchSrcY[di]);
+                  if ((sw < info.w || sh < info.h) && obj.atlasLinear(info)) {
+                    var ix = obj.atlasInset(sx, sw, info.w, w, 0, state.WSpriteBatchRotation[di]);
+                    var iy = obj.atlasInset(sy, sh, info.h, h, 1, state.WSpriteBatchRotation[di]);
+                    sx += ix; sy += iy; sw -= 2 * ix; sh -= 2 * iy;
+                  }
                   var u0 = sx * invW, v0 = sy * invH, u1 = (sx + sw) * invW, v1 = (sy + sh) * invH;
                   var flags = state.WSpriteBatchFlipFlags[di] | 0;
                   if (flags & 1) { var tu = u0; u0 = u1; u1 = tu; }
@@ -4963,6 +5019,11 @@ rtl.module("wilga_webgl",["System","JS","Web"],function () {
                   arr[off + 1] = (+state.WSpriteBatchPosY[di]) - oy;
                   arr[off + 2] = w;
                   arr[off + 3] = h;
+                  if ((sw < info.w || sh < info.h) && obj.atlasLinear(info)) {
+                    var ix = obj.atlasInset(sx, sw, info.w, w, 0, state.WSpriteBatchRotation[di]);
+                    var iy = obj.atlasInset(sy, sh, info.h, h, 1, state.WSpriteBatchRotation[di]);
+                    sx += ix; sy += iy; sw -= 2 * ix; sh -= 2 * iy;
+                  }
                   arr[off + 4] = sx * invW;
                   arr[off + 5] = sy * invH;
                   arr[off + 6] = (sx + sw) * invW;
@@ -4996,6 +5057,11 @@ rtl.module("wilga_webgl",["System","JS","Web"],function () {
                 obj.reserve((obj.vertCount + 6) * 8);
                 var verts = obj.verts;
                 var vc = obj.vertCount;
+                if ((sw < info.w || sh < info.h) && obj.atlasLinear(info)) {
+                  var ix = obj.atlasInset(sx, sw, info.w, dw, 0, 0);
+                  var iy = obj.atlasInset(sy, sh, info.h, dh, 1, 0);
+                  sx += ix; sy += iy; sw -= 2 * ix; sh -= 2 * iy;
+                }
                 var u0 = sx * (1 / info.w), v0 = sy * (1 / info.h);
                 var u1 = (sx + sw) * (1 / info.w), v1 = (sy + sh) * (1 / info.h);
                 if (flipX) { var tu = u0; u0 = u1; u1 = tu; }
@@ -5485,7 +5551,7 @@ rtl.module("wilga_webgl",["System","JS","Web"],function () {
     if (Result > 512) Result = 512;
     return Result;
   };
-},["wilga_types","wilga_color","wilga_log","wilga_render_access","wilga_render_state","wilga_js_state","wilga_webgl_canvas_bridge","wilga_webgl_resources","wilga_webgl_bootstrap","wilga_webgl_primitives"]);
+},["wilga_types","wilga_color","wilga_log","wilga_render_access","wilga_render_state","wilga_js_state","wilga_webgl_canvas_bridge","wilga_webgl_resources","wilga_webgl_bootstrap","wilga_webgl_primitives","wilga_atlas_sampling"]);
 rtl.module("wilga_render_backend",["System","JS","Web"],function () {
   "use strict";
   var $mod = this;
@@ -5568,6 +5634,7 @@ rtl.module("wilga_shadow_state",["System","Web","SysUtils","wilga_render_backend
     $mod.WResetShadow();
   };
   this.WSetSurfaceSize = function (AWidth, AHeight) {
+    $mod.WShadow().DPR = pas.wilga_render_access.WRender().gDPR;
     $mod.WShadow().Width = AWidth;
     $mod.WShadow().Height = AHeight;
   };
@@ -5690,7 +5757,9 @@ rtl.module("wilga_shadow_state",["System","Web","SysUtils","wilga_render_backend
   $mod.$implcode = function () {
     $impl.WAttachShadowContext = function (Canvas, Ctx) {
       pas.wilga_render_access.WRender().gCtx = Ctx;
-      $mod.WShadow().DPR = window.devicePixelRatio;
+      if (pas.wilga_render_access.WRender().gTextureModeDepth > 0) {
+        $mod.WShadow().DPR = 1}
+       else $mod.WShadow().DPR = pas.wilga_render_access.WRender().gDPR;
       if (Canvas !== null) {
         $mod.WShadow().Width = Canvas.width;
         $mod.WShadow().Height = Canvas.height;
@@ -5722,6 +5791,62 @@ rtl.module("wilga_shadow_state",["System","Web","SysUtils","wilga_render_backend
     };
   };
 },["wilga_render_access"]);
+rtl.module("wilga_safe_area",["System"],function () {
+  "use strict";
+  var $mod = this;
+  rtl.recNewT(this,"TWilgaSafeAreaInsets",function () {
+    this.Left = 0.0;
+    this.Top = 0.0;
+    this.Right = 0.0;
+    this.Bottom = 0.0;
+    this.$eq = function (b) {
+      return (this.Left === b.Left) && (this.Top === b.Top) && (this.Right === b.Right) && (this.Bottom === b.Bottom);
+    };
+    this.$assign = function (s) {
+      this.Left = s.Left;
+      this.Top = s.Top;
+      this.Right = s.Right;
+      this.Bottom = s.Bottom;
+      return this;
+    };
+  });
+  this.W_ReadSafeArea = function () {
+    var Result = $mod.TWilgaSafeAreaInsets.$new();
+    var L = 0.0;
+    var T = 0.0;
+    var R = 0.0;
+    var B = 0.0;
+    L = 0;
+    T = 0;
+    R = 0;
+    B = 0;
+    if (document && document.body && window.getComputedStyle) {
+      var probe = document.createElement("div");
+      probe.setAttribute("aria-hidden", "true");
+      probe.style.cssText =
+        "position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;" +
+        "padding-left:env(safe-area-inset-left,0px);" +
+        "padding-top:env(safe-area-inset-top,0px);" +
+        "padding-right:env(safe-area-inset-right,0px);" +
+        "padding-bottom:env(safe-area-inset-bottom,0px);";
+      document.body.appendChild(probe);
+      try {
+        var style = window.getComputedStyle(probe);
+        L = Number.parseFloat(style.paddingLeft) || 0;
+        T = Number.parseFloat(style.paddingTop) || 0;
+        R = Number.parseFloat(style.paddingRight) || 0;
+        B = Number.parseFloat(style.paddingBottom) || 0;
+      } finally {
+        if (probe.parentNode) probe.parentNode.removeChild(probe);
+      }
+    };
+    Result.Left = Math.max(0,L);
+    Result.Top = Math.max(0,T);
+    Result.Right = Math.max(0,R);
+    Result.Bottom = Math.max(0,B);
+    return Result;
+  };
+},["Math"]);
 rtl.module("wilga_canvas_runtime",["System","Web"],function () {
   "use strict";
   var $mod = this;
@@ -5736,61 +5861,43 @@ rtl.module("wilga_canvas_runtime",["System","Web"],function () {
     Render["gMeasureCanvas"] = c;
     Render["gMeasureCtx"] = c.getContext('2d');
   };
+  this.W_EffectiveDPR = function () {
+    var Result = 0.0;
+    Result = 1;
+    if ((pas.wilga_render_access.WRender() === null) || !pas.wilga_render_access.WRender().gUseHiDPI) return Result;
+    Result = window.devicePixelRatio;
+    if (!(Result >= 1)) Result = 1;
+    if ((pas.wilga_render_access.WRender().gMaxDPR >= 1) && (Result > pas.wilga_render_access.WRender().gMaxDPR)) Result = pas.wilga_render_access.WRender().gMaxDPR;
+    return Result;
+  };
   this.FixCanvasDPI = function () {
     var Canvas = null;
-    var Ratio = 0.0;
-    var RawDPR = 0.0;
-    var PixelatedNow = false;
     var CSSWidth = 0;
     var CSSHeight = 0;
-    var BaseWidth = 0;
-    var BaseHeight = 0;
-    Canvas = null;
-    Canvas = ((window.Module && Module.canvas) ||
-    document.getElementById('game') || null);
+    if ((pas.wilga_render_access.WRender() === null) || (pas.wilga_render_access.WRender().gTextureModeDepth !== 0)) return;
+    Canvas = pas.wilga_render_access.WRender().gCanvas;
     if (Canvas === null) return;
-    if (pas.wilga_render_access.WRender().gUseHiDPI) {
-      Ratio = window.devicePixelRatio;
-      if (Ratio < 1.0) Ratio = 1.0;
-    } else Ratio = 1.0;
-    pas.wilga_render_access.WRender().gDPR = Ratio;
-    BaseWidth = pas.wilga_render_access.WRender().gWindowBaseW;
-    BaseHeight = pas.wilga_render_access.WRender().gWindowBaseH;
-    if (BaseWidth <= 0) BaseWidth = Math.round(Canvas.clientWidth);
-    if (BaseHeight <= 0) BaseHeight = Math.round(Canvas.clientHeight);
-    if (BaseWidth <= 0) BaseWidth = 1;
-    if (BaseHeight <= 0) BaseHeight = 1;
-    if (pas.wilga_render_access.WRender().gWindowAutoScaleEnabled) {
-      CSSWidth = Math.round(Canvas.clientWidth);
-      CSSHeight = Math.round(Canvas.clientHeight);
-      if (CSSWidth <= 0) CSSWidth = BaseWidth;
-      if (CSSHeight <= 0) CSSHeight = BaseHeight;
-    } else {
-      CSSWidth = BaseWidth;
-      CSSHeight = BaseHeight;
+    CSSWidth = pas.wilga_render_access.WRender().gWindowBaseW;
+    CSSHeight = pas.wilga_render_access.WRender().gWindowBaseH;
+    if (pas.wilga_render_access.WRender().gWindowAutoScaleEnabled || (CSSWidth <= 0)) CSSWidth = Math.round(Canvas.clientWidth);
+    if (pas.wilga_render_access.WRender().gWindowAutoScaleEnabled || (CSSHeight <= 0)) CSSHeight = Math.round(Canvas.clientHeight);
+    if (CSSWidth <= 0) CSSWidth = 1;
+    if (CSSHeight <= 0) CSSHeight = 1;
+    $mod.WilgaResize(Canvas,CSSWidth,CSSHeight,$mod.W_EffectiveDPR());
+    pas.wilga_render_access.WRender().gDisplayDPR = window.devicePixelRatio;
+    $mod.W_UpdateCanvasSampling();
+  };
+  this.W_UpdateCanvasSampling = function () {
+    var Canvas = null;
+    var PixelatedNow = false;
+    if ((pas.wilga_render_access.WRender() === null) || !pas.wilga_render_access.WRender().gWindowReady) return;
+    if (pas.wilga_render_access.WRender().gTextureModeDepth !== 0) {
+      pas.wilga_render_access.WRender().gDisplayDPR = 0;
+      return;
     };
-    Canvas.style.setProperty("width",pas.SysUtils.IntToStr(CSSWidth) + "px");
-    Canvas.style.setProperty("height",pas.SysUtils.IntToStr(CSSHeight) + "px");
-    Canvas.style.setProperty('position', 'fixed');
-        Canvas.style.setProperty('transform', 'none');
-        Canvas.style.setProperty('margin', '0');
-        Canvas.style.setProperty('object-fit', '');
-    
-        // Integer CSS placement avoids half-pixel rescaling (blurred canvas) when
-        // viewport or canvas parity is odd.
-        var cw = parseInt(Canvas.style.width, 10) || Canvas.clientWidth || 0;
-        var chh = parseInt(Canvas.style.height, 10) || Canvas.clientHeight || 0;
-        var vw = (window.innerWidth || cw) | 0;
-        var vh = (window.innerHeight || chh) | 0;
-        Canvas.style.setProperty('left', Math.floor((vw - cw) / 2) + 'px');
-        Canvas.style.setProperty('top', Math.floor((vh - chh) / 2) + 'px');
-    if (pas.wilga_render_access.WRender().gWindowAutoScaleEnabled) {
-      $mod.WilgaResize(Canvas,CSSWidth,CSSHeight,Ratio)}
-     else $mod.WilgaResize(Canvas,BaseWidth,BaseHeight,Ratio);
-    PixelatedNow = !pas.wilga_render_access.WRender().gImageSmoothingWanted;
-    RawDPR = window.devicePixelRatio;
-    if (RawDPR < 1.0) RawDPR = 1.0;
-    if (!PixelatedNow && ((pas.wilga_render_access.WRender().gDPR + 0.001) < RawDPR)) PixelatedNow = true;
+    Canvas = pas.wilga_render_access.WRender().gCanvas;
+    if (Canvas === null) return;
+    PixelatedNow = !pas.wilga_render_access.WRender().gImageSmoothingWanted || (!pas.wilga_render_access.WRender().gUseHiDPI && (pas.wilga_render_access.WRender().gDisplayDPR > 1.001));
     if (PixelatedNow) {
       Canvas.style.setProperty("image-rendering","pixelated");
       Canvas.style.setProperty("ms-interpolation-mode","nearest-neighbor");
@@ -5804,26 +5911,22 @@ rtl.module("wilga_canvas_runtime",["System","Web"],function () {
     var Ratio = 0.0;
     var Render = null;
     bridgeJsState = pas.wilga_js_state.WJsState;
-    if (DevicePixelRatio <= 0) {
-      if ((pas.wilga_render_access.WRender() !== null) && pas.wilga_render_access.WRender().gUseHiDPI) {
-        Ratio = window.devicePixelRatio}
-       else Ratio = 1.0;
-    } else Ratio = DevicePixelRatio;
-    if (Ratio < 1.0) Ratio = 1.0;
+    if (DevicePixelRatio > 0) {
+      Ratio = DevicePixelRatio}
+     else Ratio = $mod.W_EffectiveDPR();
+    if (Ratio < 1) Ratio = 1;
+    if ((pas.wilga_render_access.WRender() !== null) && (pas.wilga_render_access.WRender().gMaxDPR >= 1) && (Ratio > pas.wilga_render_access.WRender().gMaxDPR)) Ratio = pas.wilga_render_access.WRender().gMaxDPR;
     Render = pas.wilga_render_access.WRender();
     if ((Render !== null) && (Render.gCanvas === Canvas)) Render.gDPR = Ratio;
     var cnv = Canvas;
         var w = Math.round(CSSWidth * Ratio);
         var h = Math.round(CSSHeight * Ratio);
     
-        // Pin the CSS box to the exact backing-store size / DPR. With fractional
-        // devicePixelRatio the rounded backing rarely matches the CSS box 1:1, and
-        // the browser then rescales the whole canvas (soft/blurred content).
-        if (cnv && cnv.style && Ratio > 0 && w > 0 && h > 0) {
-          try {
-            cnv.style.setProperty('width', (w / Ratio) + 'px');
-            cnv.style.setProperty('height', (h / Ratio) + 'px');
-          } catch (_) {}
+        // CSS layout belongs to the window. Only round the physical buffer:
+        // dividing the rounded result by DPR can push CSS past a safe edge.
+        if (cnv && cnv.style && w > 0 && h > 0) {
+          cnv.style.setProperty('width', CSSWidth + 'px');
+          cnv.style.setProperty('height', CSSHeight + 'px');
         }
     
         // Resize the backing store. There is no render worker in 1.0: the canvas is
@@ -5861,56 +5964,66 @@ rtl.module("wilga_window_layout",["System"],function () {
     state = pas.wilga_js_state.WJsState();
     if (state && state.captureCanvas) state.captureCanvas(initial);
   };
-  this.W_ApplyWindowAutoScale = function () {
+  this.W_RefreshWindowLayout = function () {
     var Render = null;
     var state = null;
+    var safe = pas.wilga_safe_area.TWilgaSafeAreaInsets.$new();
     Render = pas.wilga_render_access.WRender();
     if ((Render === null) || !Render.gWindowReady || (Render.gCanvas === null)) return;
+    if (Render.gTextureModeDepth !== 0) {
+      Render.gDisplayDPR = 0;
+      return;
+    };
+    if (!Render.gWindowAutoScaleEnabled) {
+      pas.wilga_canvas_runtime.FixCanvasDPI();
+      $mod.W_CaptureCanvasLayout(false);
+      return;
+    };
     state = pas.wilga_js_state.WJsState();
+    safe.$assign(pas.wilga_safe_area.W_ReadSafeArea());
     var canvas = Render.gCanvas;
-        if (!canvas || !canvas.style) return;
-        var baseWidth = Math.max(1, Render.gWindowBaseW | 0);
-        var baseHeight = Math.max(1, Render.gWindowBaseH | 0);
-        var viewportWidth = 0;
-        var viewportHeight = 0;
-        if (window.visualViewport) {
-          viewportWidth = window.visualViewport.width || 0;
-          viewportHeight = window.visualViewport.height || 0;
-        }
-        if (!(viewportWidth > 0) || !(viewportHeight > 0)) {
-          viewportWidth = window.innerWidth || 1;
-          viewportHeight = window.innerHeight || 1;
-        }
-        var scale = Math.min(viewportWidth / baseWidth,
-          viewportHeight / baseHeight);
-        if (!(scale > 0)) scale = 1;
-        var width = Math.max(1, Math.floor(baseWidth * scale));
-        var height = Math.max(1, Math.floor(baseHeight * scale));
-        var left = Math.round((viewportWidth - width) * 0.5);
-        var top = Math.round((viewportHeight - height) * 0.5);
-    
-        if (state && state.applyRootLayout) state.applyRootLayout();
-        if (document && document.body) {
-          document.body.style.margin = '0';
-          document.body.style.overflow = 'hidden';
-        }
-        canvas.style.setProperty('position', 'fixed');
-        canvas.style.setProperty('left', left + 'px');
-        canvas.style.setProperty('top', top + 'px');
-        canvas.style.setProperty('margin', '0');
-        canvas.style.setProperty('width', width + 'px');
-        canvas.style.setProperty('height', height + 'px');
+    if (!canvas || !canvas.style) return;
+    if (state && state.applyRootLayout) state.applyRootLayout();
+    var baseWidth = Math.max(1, Render.gWindowBaseW | 0);
+    var baseHeight = Math.max(1, Render.gWindowBaseH | 0);
+    // Avoid undoing user pinch zoom. At normal zoom the visual viewport
+    // tracks the mobile keyboard and browser toolbars better than innerHeight.
+    var vv = window.visualViewport;
+    var visual = vv && Math.abs(vv.scale - 1) < 0.001;
+    var vw = (visual && vv.width) || window.innerWidth || 1;
+    var vh = (visual && vv.height) || window.innerHeight || 1;
+    var leftInset = Math.ceil(safe.Left), topInset = Math.ceil(safe.Top);
+    var availableW = Math.max(1, vw - leftInset - Math.ceil(safe.Right));
+    var availableH = Math.max(1, vh - topInset - Math.ceil(safe.Bottom));
+    var scale = Math.min(availableW / baseWidth, availableH / baseHeight);
+    var width = Math.max(1, Math.floor(baseWidth * scale + 1e-7));
+    var height = Math.max(1, Math.floor(baseHeight * scale + 1e-7));
+    if (document.body) {
+      document.body.style.margin = '0';
+      document.body.style.overflow = 'hidden';
+    }
+    var style = canvas.style;
+    style.position = 'fixed';
+    style.transform = 'none';
+    style.margin = '0';
+    style.objectFit = '';
+    style.left = Math.floor(leftInset + (availableW - width) / 2) + 'px';
+    style.top = Math.floor(topInset + (availableH - height) / 2) + 'px';
+    style.width = width + 'px';
+    style.height = height + 'px';
+    pas.wilga_canvas_runtime.FixCanvasDPI();
+    $mod.W_CaptureCanvasLayout(false);
   };
   this.W_InstallWindowAutoScaleHook = function () {
+    var refresh = null;
     if ($impl.WWindowAutoScaleHookInstalled) return;
     $impl.WWindowAutoScaleHookInstalled = true;
-    window.addEventListener("resize",function (Event) {
-      if ((pas.wilga_render_access.WRender() !== null) && pas.wilga_render_access.WRender().gWindowReady && pas.wilga_render_access.WRender().gWindowAutoScaleEnabled) {
-        $mod.W_ApplyWindowAutoScale();
-        pas.wilga_canvas_runtime.FixCanvasDPI();
-        $mod.W_CaptureCanvasLayout(false);
-      };
-    },true);
+    refresh = $mod.W_RefreshWindowLayout;
+    // One page-wide handler, no captured session or canvas.
+    window.addEventListener('resize', refresh, true);
+    document.addEventListener('fullscreenchange', refresh);
+    if (window.visualViewport)
+      window.visualViewport.addEventListener('resize', refresh);
   };
   this.W_InstallFullscreenCSSFixedSize = function () {
     if (document.getElementById('__wilga_fs_css_fixed')) return;
@@ -5924,7 +6037,7 @@ rtl.module("wilga_window_layout",["System"],function () {
   $mod.$implcode = function () {
     $impl.WWindowAutoScaleHookInstalled = false;
   };
-},["JS","Web","wilga_js_state","SysUtils","wilga_render_access","wilga_render_state","wilga_canvas_runtime"]);
+},["JS","Web","wilga_js_state","wilga_safe_area","wilga_render_access","wilga_render_state","wilga_canvas_runtime"]);
 rtl.module("wilga_window",["System"],function () {
   "use strict";
   var $mod = this;
@@ -8717,8 +8830,6 @@ rtl.module("wilga_draw_textures",["System","wilga_types","wilga_math","wilga_col
     whiteChannels = (tint.r === 255) && (tint.g === 255) && (tint.b === 255);
     useTint = isRepaint || !(whiteChannels && (tint.a === 255));
     alphaOnly = !isRepaint && whiteChannels && (tint.a !== 255);
-    scaleX = dw / sw;
-    scaleY = dh / sh;
     tf = $mod.GetTextureFilter(tex);
     tintR = 1;
     tintG = 1;
@@ -8745,6 +8856,25 @@ rtl.module("wilga_draw_textures",["System","wilga_types","wilga_math","wilga_col
         return;
       };
     };
+    if (((tf === 2) || ((tf === 0) && pas.wilga_render_access.WRender().gImageSmoothingWanted)) && ((sw < tex.width) || (sh < tex.height))) pas.wilga_atlas_sampling.W_CanvasAtlas(pas.wilga_render_access.WRender().gCtx,{get: function () {
+        return sx;
+      }, set: function (v) {
+        sx = v;
+      }},{get: function () {
+        return sy;
+      }, set: function (v) {
+        sy = v;
+      }},{get: function () {
+        return sw;
+      }, set: function (v) {
+        sw = v;
+      }},{get: function () {
+        return sh;
+      }, set: function (v) {
+        sh = v;
+      }},dw,dh,rotationDeg,tex.width,tex.height);
+    scaleX = dw / sw;
+    scaleY = dh / sh;
     pas.wilga_shadow_state.WSetAlpha(pas.wilga_render_access.WRender().gCurrentAlpha);
     if (tf !== 0) pas.wilga_shadow_state.WForceImageSmoothing(tf === 2);
     if ((Math.abs(rad) < 1E-6) && !flipH && !flipV) {
@@ -8826,7 +8956,7 @@ rtl.module("wilga_draw_textures",["System","wilga_types","wilga_math","wilga_col
       return Result;
     };
   };
-},["JS","Web","SysUtils","Math","wilga_state_types","wilga_render_access","wilga_metrics_access","wilga_log","wilga_shadow_state","wilga_canvas","wilga_tint_cache","wilga_texture_resources","wilga_webgl","wilga_js_state"]);
+},["JS","Web","SysUtils","Math","wilga_state_types","wilga_render_access","wilga_metrics_access","wilga_log","wilga_shadow_state","wilga_canvas","wilga_tint_cache","wilga_texture_resources","wilga_webgl","wilga_atlas_sampling","wilga_js_state"]);
 rtl.module("wilga_cursor",["System","wilga_color"],function () {
   "use strict";
   var $mod = this;
@@ -9486,7 +9616,7 @@ rtl.module("wilga_render2d",["System","wilga_color","wilga_core_types"],function
     pas.wilga_render_access.WRender().gCurrentAlpha = clamped;
     pas.wilga_shadow_state.WSetAlpha(clamped);
   };
-},["wilga_render_access","wilga_shadow_state","wilga_canvas","wilga_frame_render","wilga_log","wilga_webgl"]);
+},["wilga_render_access","wilga_shadow_state","wilga_canvas","wilga_canvas_runtime","wilga_window_layout","wilga_frame_render","wilga_log","wilga_webgl"]);
 rtl.module("wilga_extras_lighting",["System","SysUtils","Math","wilga_types","wilga_math","wilga_color","wilga_time","wilga_window","wilga_render2d","wilga_draw_shapes","wilga_draw_textures","wilga_texture_resources","wilga_render_backend"],function () {
   "use strict";
   var $mod = this;
@@ -15593,7 +15723,7 @@ rtl.module("wilga_runtime_window",["System","wilga_global_state"],function () {
     Ctx.FRender.gWindowReady = true;
     Ctx.FTiming.gWindowReady = true;
     $impl.W_RuntimeApplyInitialLayout(Ctx,render);
-    $impl.W_RuntimeInitInputAndPointer(Ctx,aWidth,aHeight);
+    $impl.W_RuntimeInitInputAndPointer(Ctx,render.gCanvas.clientWidth,render.gCanvas.clientHeight);
     pas.wilga_window_layout.W_CaptureCanvasLayout(true);
     if (pas.wilga_runtime_state.WRuntime().W_RuntimeStartPendingRunLoopHook != null) pas.wilga_runtime_state.WRuntime().W_RuntimeStartPendingRunLoopHook(Ctx);
   };
@@ -15629,15 +15759,7 @@ rtl.module("wilga_runtime_window",["System","wilga_global_state"],function () {
     if (!Ctx.FRender.gWindowReady) return;
     Ctx.FRender.gWindowBaseW = width;
     Ctx.FRender.gWindowBaseH = height;
-    Ctx.FRender.gCanvas.style.setProperty("width",pas.SysUtils.IntToStr(width) + "px");
-    Ctx.FRender.gCanvas.style.setProperty("height",pas.SysUtils.IntToStr(height) + "px");
-    pas.wilga_canvas_runtime.WilgaResize(Ctx.FRender.gCanvas,width,height,Ctx.FRender.gDPR);
-    $impl.W_ApplyCanvasRenderingMode(Ctx);
-    if (pas.wilga_render_access.WRender().gWindowAutoScaleEnabled) {
-      pas.wilga_window_layout.W_ApplyWindowAutoScale();
-      pas.wilga_canvas_runtime.FixCanvasDPI();
-    };
-    pas.wilga_window_layout.W_CaptureCanvasLayout(false);
+    pas.wilga_window_layout.W_RefreshWindowLayout();
   };
   this.W_ResetRenderRuntimeState = function (Ctx, ADropPendingReadbacks) {
     var bridgeJsState = null;
@@ -15841,6 +15963,7 @@ rtl.module("wilga_runtime_window",["System","wilga_global_state"],function () {
       var opt = s.pendingInitOptions || null;
       if (opt) {
         render.gUseHiDPI = !!opt.useHiDPI;
+        render.gMaxDPR = opt.maxDPR || 0;
         render.gCanvasAlpha = !!opt.canvasAlpha;
         render.gImageSmoothingWanted = !!opt.imageSmoothing;
         autoScale = !!opt.windowAutoScale;
@@ -15850,31 +15973,6 @@ rtl.module("wilga_runtime_window",["System","wilga_global_state"],function () {
       };
       pas.wilga_render_access.WRender().gWindowAutoScaleEnabled = autoScale;
       Ctx.FInput.SetDebugInput(debugInput);
-    };
-    $impl.W_ApplyCanvasRenderingMode = function (Ctx) {
-      var render = null;
-      render = Ctx.FRender;
-      if (render === null) return;
-      if (!render.gWindowReady) return;
-      var c = render.gCanvas;
-          if (!c || !c.style) return;
-      
-          // Texture sampling is the only smoothing knob now; the CSS hint follows
-          // it for the rare case where the browser upscales the canvas (fractional
-          // DPR with UseHiDPI=False).
-          var smooth = !!render.gImageSmoothingWanted;
-          var pixelated = !smooth;
-      
-          // Backing store smaller than the element's device-pixel size => the
-          // browser upscales; prefer nearest there too (same rule as FixCanvasDPI).
-          var raw = window.devicePixelRatio || 1;
-          if (!pixelated && render.gDPR + 0.001 < raw) pixelated = true;
-      
-          var value = pixelated ? 'pixelated' : 'auto';
-      
-          c.style.imageRendering = value;
-          try { c.style.setProperty('image-rendering', value); } catch (_) {}
-          try { c.style.setProperty('ms-interpolation-mode', pixelated ? 'nearest-neighbor' : 'auto'); } catch (_) {};
     };
     $impl.W_TryResumeDeferredWindowInit = function (Ctx) {
       var aWidth = 0;
@@ -16004,8 +16102,7 @@ rtl.module("wilga_runtime_window",["System","wilga_global_state"],function () {
       var bridgeJsState = null;
       bridgeJsState = pas.wilga_js_state.WJsState;
       Result = false;
-      Render.gDPR = window.devicePixelRatio;
-      if (!Render.gUseHiDPI || (Render.gDPR <= 0)) Render.gDPR = 1;
+      Render.gDPR = pas.wilga_canvas_runtime.W_EffectiveDPR();
       pas.wilga_canvas_runtime.WilgaResize(Render.gCanvas,Width,Height,Render.gDPR);
       pas.wilga_canvas_runtime.W_InitMeasureCanvas();
       var st0 = bridgeJsState();
@@ -16040,16 +16137,12 @@ rtl.module("wilga_runtime_window",["System","wilga_global_state"],function () {
         pas.wilga_runtime_state.WRuntime().gWindowAutoScaleTimer = 0;
         if (!pas.wilga_js_state.W_RuntimeGenerationIsCurrent(autoScaleGeneration)) return;
         if (pas.wilga_render_access.WRender().gWindowAutoScaleEnabled) {
-          pas.wilga_window_layout.W_ApplyWindowAutoScale();
-          pas.wilga_canvas_runtime.FixCanvasDPI();
-          pas.wilga_window_layout.W_CaptureCanvasLayout(false);
+          pas.wilga_window_layout.W_RefreshWindowLayout();
         };
       };
-      $impl.W_ApplyCanvasRenderingMode(Ctx);
       pas.wilga_window_layout.W_InstallWindowAutoScaleHook();
+      pas.wilga_window_layout.W_RefreshWindowLayout();
       if (pas.wilga_render_access.WRender().gWindowAutoScaleEnabled) {
-        pas.wilga_window_layout.W_ApplyWindowAutoScale();
-        pas.wilga_canvas_runtime.FixCanvasDPI();
         autoScaleGeneration = pas.wilga_js_state.W_RuntimeGeneration();
         pas.wilga_runtime_state.WRuntime().gWindowAutoScaleTimer = window.setTimeout(rtl.createSafeCallback(null,ApplyDeferredWindowAutoScale),0);
       };
@@ -16203,6 +16296,7 @@ rtl.module("wilga_runtime_loop",["System","wilga_global_state","wilga_core_types
       FS.Resuming = Timing.gResumeClockPending && !document.hidden;
       if (FS.Resuming) $impl.W_RebaseFrameClock(Timing,time);
       if ($impl.W_FramePresentationSkipped(Ctx,FS,time)) return;
+      if ((Ctx.FRender !== null) && (Ctx.FRender.gDisplayDPR !== window.devicePixelRatio)) pas.wilga_window_layout.W_RefreshWindowLayout();
       Timing.gFrameSerial += 1;
       Timing.gLastTime = time;
       pas.wilga_audio_sound.W_PumpAudioGC(FS.RawElapsedMs);
@@ -16642,7 +16736,7 @@ rtl.module("wilga_runtime_loop",["System","wilga_global_state","wilga_core_types
   $mod.$init = function () {
     pas.wilga_runtime_state.WRuntime().W_RuntimeStartPendingRunLoopHook = $impl.W_StartPendingRunLoop;
   };
-},["SysUtils","JS","Web","wilga_render_state","wilga_input_state","wilga_state_types","wilga_timing_state","wilga_metrics_state","wilga_js_state","wilga_js_bridge","wilga_log","wilga_app_config","wilga_render2d","wilga_input","wilga_audio_state","wilga_audio_sound","wilga_lifecycle","wilga_runtime_state","wilga_runtime_window","wilga_text_cache"]);
+},["SysUtils","JS","Web","wilga_render_state","wilga_window_layout","wilga_input_state","wilga_state_types","wilga_timing_state","wilga_metrics_state","wilga_js_state","wilga_js_bridge","wilga_log","wilga_app_config","wilga_render2d","wilga_input","wilga_audio_state","wilga_audio_sound","wilga_lifecycle","wilga_runtime_state","wilga_runtime_window","wilga_text_cache"]);
 rtl.module("wilga_runtime_app",["System","wilga_global_state","wilga_core_types","wilga_app_config"],function () {
   "use strict";
   var $mod = this;
@@ -16682,6 +16776,7 @@ rtl.module("wilga_runtime_app",["System","wilga_global_state","wilga_core_types"
       pas.wilga_js_state.W_EnsureWilgaJsState();
       bridgeJsState().pendingInitOptions = {
         useHiDPI: !!Config.UseHiDPI,
+        maxDPR: Config.MaxDPR,
         canvasAlpha: !!Config.CanvasAlpha,
         imageSmoothing: !!Config.ImageSmoothing,
         closeOnEscape: !!Config.CloseOnEscape,
@@ -19166,7 +19261,7 @@ rtl.module("wilga_extras_util",["System"],function () {
   };
   this.UIScaled = function (Value) {
     var Result = 0.0;
-    Result = Value * $mod.UIScale(950.0,950.0,0.60,1.20);
+    Result = Value * $mod.UIScale(950.0,950.0,0.0,1.20);
     return Result;
   };
   this.UISize = function (Value, MinValue) {
@@ -19379,6 +19474,23 @@ rtl.module("wilga_sprite_draw",["System","Web","wilga_types","wilga_extras_sprit
       if (source === null) return;
     };
     tf = pas.wilga_draw_textures.GetTextureFilter(s.texture);
+    if (((tf === 2) || ((tf === 0) && pas.wilga_render_access.WRender().gImageSmoothingWanted)) && ((srcW < s.texture.width) || (srcH < s.texture.height))) pas.wilga_atlas_sampling.W_CanvasAtlas(ctx,{get: function () {
+        return srcX;
+      }, set: function (v) {
+        srcX = v;
+      }},{get: function () {
+        return srcY;
+      }, set: function (v) {
+        srcY = v;
+      }},{get: function () {
+        return srcW;
+      }, set: function (v) {
+        srcW = v;
+      }},{get: function () {
+        return srcH;
+      }, set: function (v) {
+        srcH = v;
+      }},dstW,dstH,s.rotationDeg,s.texture.width,s.texture.height);
     if ((s.rotationDeg === 0) && !s.flipX && !s.flipY) {
       if (tf !== 0) ctx.imageSmoothingEnabled = tf === 2;
       ctx.drawImage(source,srcX,srcY,srcW,srcH,s.position.x - ox,s.position.y - oy,dstW,dstH);
@@ -19417,7 +19529,7 @@ rtl.module("wilga_sprite_draw",["System","Web","wilga_types","wilga_extras_sprit
       };
     };
   };
-},["JS","SysUtils","wilga_render_access","wilga_canvas","wilga_color","wilga_render_state","wilga_js_state","wilga_render_metrics","wilga_texture_resources","wilga_tint_cache","wilga_render_backend","wilga_draw_textures"]);
+},["JS","SysUtils","wilga_render_access","wilga_canvas","wilga_color","wilga_render_state","wilga_js_state","wilga_render_metrics","wilga_texture_resources","wilga_tint_cache","wilga_render_backend","wilga_draw_textures","wilga_atlas_sampling"]);
 rtl.module("wilga_sprite_batch_state",["System","JS","Web","wilga_types","wilga_math","wilga_color","wilga_extras_sprite"],function () {
   "use strict";
   var $mod = this;
@@ -20079,6 +20191,7 @@ rtl.module("wilga_sprite_batch_flush",["System"],function () {
       var Result = false;
       var ctx = null;
       var source = null;
+      var inset = null;
       var batchState = null;
       var batchTex = pas.wilga_browser_types.TTexture.$new();
       var tf = 0;
@@ -20107,6 +20220,7 @@ rtl.module("wilga_sprite_batch_flush",["System"],function () {
       pas.wilga_sprite_batch_state.WReadSpriteBatchTexture(dataIndex,batchTex);
       tf = pas.wilga_draw_textures.GetTextureFilter(batchTex);
       if (tf !== 0) ctx.imageSmoothingEnabled = tf === 2;
+      inset = pas.wilga_atlas_sampling.W_AtlasInset;
       batchState = pas.wilga_sprite_batch_state.WSpriteBatchBridge();
       drawnCount = 0;
       var state = batchState;
@@ -20116,6 +20230,9 @@ rtl.module("wilga_sprite_batch_flush",["System"],function () {
           var first = firstIndex | 0;
           var limit = first + (itemCount | 0);
           var rendered = 0;
+          var matrix = ctxJS.imageSmoothingEnabled ? ctxJS.getTransform() : null;
+          var fx = matrix ? Math.hypot(matrix.a, matrix.b) : 0;
+          var fy = matrix ? Math.hypot(matrix.c, matrix.d) : 0;
       
           for (var i = first; i < limit; i++) {
             var dataIndex = order[i] | 0;
@@ -20129,6 +20246,12 @@ rtl.module("wilga_sprite_batch_flush",["System"],function () {
             if (!(sourceWidth > 0) || !(sourceHeight > 0) ||
                 !(width > 0) || !(height > 0)) continue;
       
+            if (matrix && (sourceWidth < batchTex.width || sourceHeight < batchTex.height)) {
+              var ix = inset(sourceX, sourceWidth, batchTex.width, width * fx);
+              var iy = inset(sourceY, sourceHeight, batchTex.height, height * fy);
+              sourceX += ix; sourceY += iy;
+              sourceWidth -= ix * 2; sourceHeight -= iy * 2;
+            }
             ctxJS.drawImage(
               sourceJS,
               sourceX, sourceY, sourceWidth, sourceHeight,
@@ -20194,7 +20317,7 @@ rtl.module("wilga_sprite_batch_flush",["System"],function () {
       };
     };
   };
-},["JS","Web","wilga_browser_types","wilga_math","wilga_render_access","wilga_canvas","wilga_render_state","wilga_draw_textures","wilga_texture_resources","wilga_extras_sprite","wilga_sprite_batch_state","wilga_render_metrics","wilga_render_backend","wilga_tint_cache","wilga_sprite_draw"]);
+},["JS","Web","wilga_browser_types","wilga_math","wilga_render_access","wilga_canvas","wilga_render_state","wilga_draw_textures","wilga_texture_resources","wilga_extras_sprite","wilga_sprite_batch_state","wilga_render_metrics","wilga_render_backend","wilga_tint_cache","wilga_sprite_draw","wilga_atlas_sampling"]);
 rtl.module("wilga_sprite_batch",["System","wilga_math","wilga_core_types","wilga_extras_sprite"],function () {
   "use strict";
   var $mod = this;
@@ -21851,6 +21974,7 @@ rtl.module("wilga_gui",["System","wilga_gui_style","JS","Web","SysUtils","Math",
       this.FMouseDownInside = false;
       this.FIgnorePointerWhileCaptured = false;
       this.Bounds = pas.wilga_math.TRectangle.$new();
+      this.FontSize = 0;
       this.State = 0;
       this.Visible = false;
       this.Enabled = false;
@@ -21934,7 +22058,6 @@ rtl.module("wilga_gui",["System","wilga_gui_style","JS","Web","SysUtils","Math",
       this.ColorActive = pas.wilga_color.TColor.$new();
       this.ColorDisabled = pas.wilga_color.TColor.$new();
       this.TextColor = pas.wilga_color.TColor.$new();
-      this.FontSize = 0;
       this.Icon = pas.wilga_browser_types.TTexture.$new();
     };
     this.$final = function () {
@@ -22032,7 +22155,6 @@ rtl.module("wilga_gui",["System","wilga_gui_style","JS","Web","SysUtils","Math",
       this.Color = pas.wilga_color.TColor.$new();
       this.CheckColor = pas.wilga_color.TColor.$new();
       this.TextColor = pas.wilga_color.TColor.$new();
-      this.FontSize = 0;
     };
     this.$final = function () {
       this.Color = undefined;
@@ -22059,7 +22181,6 @@ rtl.module("wilga_gui",["System","wilga_gui_style","JS","Web","SysUtils","Math",
       this.Placeholder = "";
       this.Color = pas.wilga_color.TColor.$new();
       this.TextColor = pas.wilga_color.TColor.$new();
-      this.FontSize = 0;
       this.MaxLength = 0;
       this.CaretPos = 0;
       this.CaretBlink = 0.0;
@@ -22122,7 +22243,6 @@ rtl.module("wilga_gui",["System","wilga_gui_style","JS","Web","SysUtils","Math",
       this.Color = pas.wilga_color.TColor.$new();
       this.SelectionColor = pas.wilga_color.TColor.$new();
       this.TextColor = pas.wilga_color.TColor.$new();
-      this.FontSize = 0;
       this.ScrollOffset = 0;
     };
     this.$final = function () {
